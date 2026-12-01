@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 462" width="960" height="462" role="img" aria-labelledby="title desc">
+<title id="title">btc-mining-pool-race 的一局怎么进行</title>
+<desc id="desc">在 CKB 上，运营方建局，玩家下注，下注被归集进名单，然后封盘。一笔对封盘后的这一局作出承诺的 Bitcoin 交易，入块高度至少比目标区块 H 早 lead_blocks 个区块。H 被压得足够深以后，任何人带上两份 SPV 证明在 CKB 上结算：合约读 H 的 coinbase，把钱付给所有人。</desc>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif}
+.m{font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;font-size:.93em}
+.bg{fill:#ffffff;stroke:#d0d7de}
+.lb{fill:#fff4e3}
+.lc{fill:#e8f7ee}
+.t{fill:#1f2328}
+.s{fill:#59636e}
+.tb{fill:#9a4a00}
+.tc{fill:#116329}
+.card{fill:#ffffff;stroke:#d0d7de}
+.cb{fill:#ffffff;stroke:#e8871a}
+.cc{fill:#ffffff;stroke:#2da44e}
+.pill{fill:#fff4e3;stroke:#e8871a}
+.blk{fill:#ffffff;stroke:#e8871a}
+.blkh{fill:#f7931a;stroke:#c76a00}
+.ln{stroke:#6e7781;fill:none}
+.lnb{stroke:#c76a00;fill:none}
+.lnc{stroke:#1a7f37;fill:none}
+.an{fill:#6e7781}
+.ab{fill:#c76a00}
+.ac{fill:#1a7f37}
+.bb{fill:#bc4c00}
+.bc{fill:#1a7f37}
+.bt{fill:#ffffff}
+@media (prefers-color-scheme:dark){
+.bg{fill:#0d1117;stroke:#30363d}
+.lb{fill:#2b1d0b}
+.lc{fill:#0f2419}
+.t{fill:#e6edf3}
+.s{fill:#9198a1}
+.tb{fill:#f0a94a}
+.tc{fill:#56d364}
+.card{fill:#161b22;stroke:#3d444d}
+.cb{fill:#161b22;stroke:#d9822b}
+.cc{fill:#161b22;stroke:#2ea043}
+.pill{fill:#2b1d0b;stroke:#d9822b}
+.blk{fill:#161b22;stroke:#d9822b}
+.blkh{fill:#f7931a;stroke:#f7b55a}
+.ln{stroke:#9198a1}
+.lnb{stroke:#f0a94a}
+.lnc{stroke:#56d364}
+.an{fill:#9198a1}
+.ab{fill:#f0a94a}
+.ac{fill:#56d364}
+.bb{fill:#f7931a}
+.bc{fill:#3fb950}
+.bt{fill:#0d1117}
+}
+</style>
+<defs>
+<marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0.8 L10,5 L0,9.2 z" class="an"/></marker>
+<marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0.8 L10,5 L0,9.2 z" class="ab"/></marker>
+<marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0.8 L10,5 L0,9.2 z" class="ac"/></marker>
+</defs>
+<rect x="0.5" y="0.5" width="959" height="461" rx="10" class="bg"/>
+<rect x="20" y="20" width="920" height="150" rx="8" class="lb"/>
+<text x="40" y="46" class="tb" font-size="12" font-weight="600" letter-spacing="1.5">BITCOIN</text>
+<rect x="20" y="230" width="920" height="212" rx="8" class="lc"/>
+<text x="40" y="256" class="tc" font-size="12" font-weight="600" letter-spacing="1.5">CKB</text>
+<text x="40" y="78" class="t" font-size="14" font-weight="600">区块 H 由哪个矿池挖出？</text>
+<text x="40" y="100" class="s" font-size="12.5">一个选项登记的地址合计收到 H 的 coinbase</text>
+<text x="40" y="118" class="s" font-size="12.5">输出总额的至少九成，它就胜出。</text>
+<text x="40" y="140" class="s" font-size="12.5">无人胜出时，各退原注额。</text>
+<path d="M645,118 H757" class="lnb" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<text x="701" y="108" class="tb" font-size="12" text-anchor="middle">≥ <tspan class="m">lead_blocks</tspan></text>
+<path d="M791,111 H807" class="lnb" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M837,111 H853" class="lnb" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="611.0" y="96.0" width="30" height="30" rx="5" class="blk" stroke-width="1.5"/>
+<rect x="761.0" y="96.0" width="30" height="30" rx="5" class="blkh" stroke-width="1.5"/>
+<rect x="807.0" y="96.0" width="30" height="30" rx="5" class="blk" stroke-width="1.5"/>
+<rect x="853.0" y="96.0" width="30" height="30" rx="5" class="blk" stroke-width="1.5"/>
+<circle cx="551" cy="58" r="10" class="bb"/>
+<text x="551" y="62" class="bt" font-size="11.5" text-anchor="middle" font-weight="600">5</text>
+<text x="568" y="63" class="t" font-size="13.5" font-weight="600">在 Bitcoin 上留记录</text>
+<text x="568" y="80" class="tb" font-size="11.5">任何人</text>
+<text x="776" y="63" class="t" font-size="13.5" text-anchor="middle" font-weight="600">区块 H</text>
+<text x="776" y="80" class="s" font-size="12" text-anchor="middle">coinbase 付给某个矿池</text>
+<text x="845" y="147" class="s" font-size="12" text-anchor="middle">+ 要求的深度</text>
+<rect x="44" y="262" width="132" height="100" rx="8" class="cc" stroke-width="1.25"/>
+<circle cx="66" cy="285" r="10" class="bc"/>
+<text x="66" y="289" class="bt" font-size="11.5" text-anchor="middle" font-weight="600">1</text>
+<text x="83" y="290" class="t" font-size="13.5" font-weight="600">建局</text>
+<text x="56" y="311" class="tc" font-size="11.5">运营方</text>
+<text x="56" y="331" class="s" font-size="12">押金、区块 H、</text>
+<text x="56" y="348" class="s" font-size="12">选项、抽成</text>
+<rect x="182" y="262" width="132" height="100" rx="8" class="cc" stroke-width="1.25"/>
+<circle cx="204" cy="285" r="10" class="bc"/>
+<text x="204" y="289" class="bt" font-size="11.5" text-anchor="middle" font-weight="600">2</text>
+<text x="221" y="290" class="t" font-size="13.5" font-weight="600">下注</text>
+<text x="194" y="311" class="tc" font-size="11.5">玩家</text>
+<text x="194" y="331" class="s" font-size="12">选一个选项，</text>
+<text x="194" y="348" class="s" font-size="12">押入 CKB</text>
+<rect x="320" y="262" width="132" height="100" rx="8" class="cc" stroke-width="1.25"/>
+<circle cx="342" cy="285" r="10" class="bc"/>
+<text x="342" y="289" class="bt" font-size="11.5" text-anchor="middle" font-weight="600">3</text>
+<text x="359" y="290" class="t" font-size="13.5" font-weight="600">归集</text>
+<text x="332" y="311" class="tc" font-size="11.5">先运营方，后任何人</text>
+<text x="332" y="331" class="s" font-size="12">下注收进</text>
+<text x="332" y="348" class="s" font-size="12">名单</text>
+<rect x="458" y="262" width="132" height="100" rx="8" class="cc" stroke-width="1.25"/>
+<circle cx="480" cy="285" r="10" class="bc"/>
+<text x="480" y="289" class="bt" font-size="11.5" text-anchor="middle" font-weight="600">4</text>
+<text x="497" y="290" class="t" font-size="13.5" font-weight="600">封盘</text>
+<text x="470" y="311" class="tc" font-size="11.5">任何人</text>
+<text x="470" y="331" class="s" font-size="12">名单</text>
+<text x="470" y="348" class="s" font-size="12">不再变化</text>
+<rect x="768" y="262" width="148" height="100" rx="8" class="cc" stroke-width="1.25"/>
+<circle cx="790" cy="285" r="10" class="bc"/>
+<text x="790" y="289" class="bt" font-size="11.5" text-anchor="middle" font-weight="600">6</text>
+<text x="807" y="290" class="t" font-size="13.5" font-weight="600">结算</text>
+<text x="780" y="311" class="tc" font-size="11.5">任何人</text>
+<text x="780" y="331" class="s" font-size="12">读 coinbase，</text>
+<text x="780" y="348" class="s" font-size="12">付给所有人</text>
+<path d="M590,312 H768" class="lnc" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ac)"/>
+<text x="679" y="304" class="tc" font-size="12.5" text-anchor="middle" font-weight="600">封盘后的这一局</text>
+<text x="679" y="329" class="s" font-size="12" text-anchor="middle">等 H 出块并压够深度</text>
+<path d="M611,111 H534 Q524,111 524,121 V262" class="lnb" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4" marker-end="url(#ab)"/>
+<text x="514" y="207" class="tb" font-size="12.5" text-anchor="end">对封盘后的这一局作出承诺</text>
+<path d="M626,126 V190 Q626,200 636,200 H832 Q842,200 842,210 V262" class="ln" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#an)"/>
+<path d="M776,126 V200" class="ln" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="709" y="219" class="t" font-size="12.5" text-anchor="middle">两份 SPV 证明，同一枚 Client Cell</text>
+<text x="44" y="396" class="s" font-size="12">运营方归集了至少一份下注以后，任何人都能把这一局办完：补录、封盘、留记录、结算。</text>
+<text x="44" y="416" class="s" font-size="12">运营方一份都没有归集时，这一局办不成，玩家各自取回下注。</text>
+</svg>
