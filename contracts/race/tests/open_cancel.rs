@@ -1,7 +1,7 @@
+mod common;
 use ckb_testtool::{
     builtin::ALWAYS_SUCCESS,
     ckb_hash::blake2b_256,
-    ckb_script::{ScriptError, TransactionScriptError},
     ckb_types::{
         bytes::Bytes,
         core::{Capacity, ScriptHashType, TransactionBuilder},
@@ -10,27 +10,13 @@ use ckb_testtool::{
     },
     context::Context,
 };
+use common::{table, typed, verify};
 
 const ABS: u64 = 0x4000_0000_0000_0000;
 const REL: u64 = 0xc000_0000_0000_0000;
 const RESULT: u64 = 10_000;
 const FEE: u64 = 1_000_000;
 const DEPOSIT: u64 = 200_000_000_000;
-
-// Encode the published Molecule layout independently of the contract's generated reader.
-fn table(fields: &[Vec<u8>]) -> Vec<u8> {
-    let mut offset = 4 + 4 * fields.len();
-    let size = offset + fields.iter().map(Vec::len).sum::<usize>();
-    let mut bytes = (size as u32).to_le_bytes().to_vec();
-    for field in fields {
-        bytes.extend((offset as u32).to_le_bytes());
-        offset += field.len();
-    }
-    for field in fields {
-        bytes.extend(field);
-    }
-    bytes
-}
 
 fn blob(data: &[u8]) -> Vec<u8> {
     let mut out = (data.len() as u32).to_le_bytes().to_vec();
@@ -172,14 +158,6 @@ fn round_data(operator: &Script, map: &[u8], change: Change) -> Vec<u8> {
         seal,
     ]));
     data
-}
-
-fn typed(lock: &Script, ty: Option<Script>, cap: u64) -> CellOutput {
-    CellOutput::new_builder()
-        .lock(lock.clone())
-        .type_(ScriptOpt::new_builder().set(ty).build())
-        .capacity(cap.pack())
-        .build()
 }
 
 fn execute(open: bool, change: Change) -> Result<u64, i8> {
@@ -381,19 +359,6 @@ fn execute(open: bool, change: Change) -> Result<u64, i8> {
     Ok(cycles + verify(&ctx, &cancel)?)
 }
 
-fn verify(ctx: &Context, tx: &ckb_testtool::ckb_types::core::TransactionView) -> Result<u64, i8> {
-    ctx.verify_tx(tx, 100_000_000).map_err(|err| {
-        let script = err
-            .root_cause()
-            .downcast_ref::<TransactionScriptError>()
-            .unwrap_or_else(|| panic!("unexpected CKB error: {err}"));
-        match script.script_error() {
-            ScriptError::ValidationFailure(_, code) => *code,
-            other => panic!("unexpected VM error: {other}"),
-        }
-    })
-}
-
 #[test]
 fn r_93_operator_authorizes_a_sponsored_open() {
     assert!(execute(true, Change::None).is_ok());
@@ -419,7 +384,7 @@ fn open_checks_identity_initial_state_proxy_capacity_and_pool_map() {
         (Change::Phase, 3),
         (Change::CompPaid, 3),
         (Change::SealRef, 3),
-        (Change::NotRound, 3),
+        (Change::NotRound, 2),
         (Change::Unfunded, 8),
         (Change::MapHash, 7),
         (Change::MapCount, 7),

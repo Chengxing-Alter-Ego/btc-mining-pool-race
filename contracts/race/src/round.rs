@@ -1,18 +1,18 @@
-use crate::{config, same_program, wire::RoundData, Error, Result};
+use crate::{check_output_proxy, config, wire::RoundData, Error, Result, ROUND};
 use btc_ckb_cell_rules::{require_input_lock, sum_amounts};
 use ckb_std::{
     ckb_constants::Source,
     ckb_types::{packed::Script, prelude::*},
     high_level::{
-        load_cell_capacity, load_cell_data, load_cell_lock, load_cell_occupied_capacity,
-        load_input_out_point, load_input_since, load_witness_args,
+        load_cell_capacity, load_cell_data, load_cell_occupied_capacity, load_input_out_point,
+        load_input_since, load_witness_args,
     },
 };
 use molecule::prelude::Entity;
 
 fn read(index: usize, source: Source) -> Result<RoundData> {
     let data = load_cell_data(index, source)?;
-    let Some((&1, packed)) = data.split_first() else {
+    let Some((&ROUND, packed)) = data.split_first() else {
         return Err(Error::Shape);
     };
     RoundData::from_slice(packed).map_err(|_| Error::Encoding)
@@ -42,10 +42,7 @@ pub fn open(
     if &expected != round_id {
         return Err(Error::RoundId);
     }
-    let lock = load_cell_lock(index, Source::Output)?;
-    if !same_program(script, &lock) || lock.args().raw_data().as_ref() != type_hash {
-        return Err(Error::Proxy);
-    }
+    check_output_proxy(script, type_hash, 0)?;
 
     let cfg = round.config();
     config::check(&cfg)?;

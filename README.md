@@ -8,7 +8,7 @@ Bet on which mining pool mines a given Bitcoin block. Stakes and payouts happen 
 
 Nobody reports the result. A CKB contract reads the target block's coinbase from an SPV proof, decides which option won, and pays everyone in that same transaction. If the operator goes offline after collecting at least one bet, anyone can finish the round.
 
-> **Testnet PoC. Opening and cancellation run in CKB-VM.**
+> **Testnet PoC. Opening, cancellation, betting and individual refunds run in CKB-VM.**
 
 ## How a round works
 
@@ -32,7 +32,7 @@ Every player's money still has a way out, and none of it needs the operator's si
 
 - **If the operator collected at least one bet and then went offline**, anyone can add the bets it missed, seal the round, send the Bitcoin transaction and settle.
 - **If the operator collected nothing**, the round never runs. Nobody else can add bets to an empty list or seal it. Players take their bets back, with compensation where it applies. After the result deadline the operator can cancel the empty round, and the compensation ends with it.
-- **Bets that never made the list** are refunded by their own clocks, not the round's. Each bet records two times when it is created: a refund time, from which the bettor can take the bet back in full, and a later time from which anyone can do that on the bettor's behalf. A bet is eligible for the list only if its refund time is no earlier than the sealing time, and the page sets the later time to the result deadline.
+- **Bets that never made the list** are refunded by their own clocks, not the round's. Each bet records two times when it is created: a refund time, from which the bettor can authorize its return, and a later time from which anyone can do that on the bettor's behalf. A bet is eligible for the list only if its refund time is no earlier than the sealing time, and the page sets the later time to the result deadline. Each refunded bet pays its recorded lock at least its full capacity less the contract fee ceiling.
 - **Bets the operator left out get compensation on top, under conditions.** The bet itself must be eligible, and either the list still has room or the bet is older than the last entry on the list. The claim pays back the bet's full amount plus a fixed sum from the operator's deposit, for as long as the deposit lasts. It opens at the sealing time and stays open for at least 60 minutes, during which the round cannot be settled. It closes once the round is settled, enters the refund wait, or is cancelled as an empty round. After that, and for bets that do not qualify, only the plain refund remains.
 - **A sealed round that never gets its proofs** is refunded in two transactions, and anyone can send both. Once the round's result deadline has passed, someone requests a full-round refund. The waiting period runs from the moment that request confirms. Once it has passed, the refund transaction can be sent, and it returns every stake. The end of the wait only opens the refund: until the refund transaction confirms, the round can still be settled with valid proofs.
 
@@ -50,7 +50,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 
 | Milestone | Status |
 | --- | --- |
-| Contracts run a full round in the test environment | Opening and cancellation implemented in CKB-VM (R-49, R-83, R-93). |
+| Contracts run a full round in the test environment | Opening, cancellation, placing bets and individual refunds pass the CKB-VM checks. |
 | Command line runs a full round on testnet | Not started |
 | Operator backend | Not started |
 | Player page | Not started |

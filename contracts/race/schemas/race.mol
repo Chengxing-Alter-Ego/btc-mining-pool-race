@@ -35,5 +35,13 @@ table RoundData {
     phase: byte, config: RoundConfig, bets: BetEntryVec, comp_paid: Uint64, seal_ref: SealRefOpt,
 }
 
+table BetData {
+    choice: byte,
+    stake: Uint64,
+    refund_after: Uint64,
+    open_refund_after: Uint64,
+    payout_lock: Script,
+}
+
 table PoolRule { name: Bytes, tags: BytesVec, scripts: BytesVec, }
 vector PoolMap <PoolRule>;
