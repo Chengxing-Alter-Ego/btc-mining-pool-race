@@ -50,7 +50,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 
 | Milestone | Status |
 | --- | --- |
-| Contracts run a full round in the test environment | Opening, cancellation, placing bets and individual refunds pass the CKB-VM checks. |
+| Contracts run a full round in the test environment | Opening, cancellation, betting and individual refunds pass in CKB-VM. Coinbase judging passes an offline mainnet replay. |
 | Command line runs a full round on testnet | Not started |
 | Operator backend | Not started |
 | Player page | Not started |
@@ -66,6 +66,8 @@ RUSTUP_TOOLCHAIN=stable make check
 ```
 
 The round type and proxy lock share one binary. For version 1, the round ID hashes the first input's serialized previous outpoint followed by the round's absolute output index as a little-endian `u64`. The open witness carries the PoolMap variant in the corresponding output's witness. The operator authorizes opening, and another account can supply the deposit. Cancellation consumes the same empty Open round at or after its result deadline and requires an operator input. The VM tests include the complete deposit return.
+
+The contract uses `race-judge` to validate the pool map when a round opens. The same library reads the coinbase with `btc-tx` and adds up the satoshis paid to every registered script for each option. The offline replay uses two fixed options. The first two blocks pay different registered options, and the third pays neither. The fixtures come from mainnet blocks [840,000](https://blockstream.info/block/0000000000000000000320283a032748cef8227873ff4872689bf23f1cda83a5), [840,001](https://blockstream.info/block/00000000000000000001b48a75d5a3077913f3f441eb7e08c13c43f768db2463) and [840,002](https://blockstream.info/block/00000000000000000002c0cc73626b56fb3ee1ce605b0ce125cc4fb58775a0a9).
 
 The PoC test build sets the contract fee ceiling to 1,000,000 shannons (0.01 CKB). A deployment selects its ceiling at build time using `RACE_FEE_CEILING_SHANNONS` and records it with the deployed script.
 

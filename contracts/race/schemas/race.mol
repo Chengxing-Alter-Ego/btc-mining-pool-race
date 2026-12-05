@@ -42,6 +42,3 @@ table BetData {
     open_refund_after: Uint64,
     payout_lock: Script,
 }
-
-table PoolRule { name: Bytes, tags: BytesVec, scripts: BytesVec, }
-vector PoolMap <PoolRule>;

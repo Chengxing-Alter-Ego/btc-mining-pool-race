@@ -1,14 +1,13 @@
 use crate::{
-    wire::{PoolMap, RoundConfig, Uint16},
+    wire::{RoundConfig, Uint16},
     Error, Result, FEE_CEILING,
 };
-use alloc::collections::BTreeSet;
 use btc_ckb_cell_rules::{timestamp_seconds, Timestamp};
 use ckb_std::ckb_types::prelude::*;
 use molecule::prelude::Entity;
+use race_judge::{PoolMap, MAX_POOLS};
 
 const MAX_BETS: u16 = 2_000;
-const MAX_MAP_BYTES: usize = 4_096;
 
 fn uint16(value: Uint16) -> u16 {
     u16::from_le_bytes(
@@ -31,7 +30,7 @@ pub fn check(config: &RoundConfig) -> Result<()> {
     let deposit: u64 = config.deposit().unpack();
     let max_fee: u64 = config.max_fee().unpack();
     if u8::from(config.version()) != 1
-        || !(2..=32).contains(&pools)
+        || !(2..=MAX_POOLS).contains(&pools)
         || !(1..=MAX_BETS).contains(&max_bets)
         || u8::from(config.lead_blocks()) < 6
         || min_stake == 0
@@ -66,27 +65,12 @@ pub fn check(config: &RoundConfig) -> Result<()> {
 
 pub fn check_map(config: &RoundConfig, witness: &[u8]) -> Result<()> {
     let (tag, bytes) = witness.split_at_checked(4).ok_or(Error::Map)?;
-    if tag != [0u8; 4]
-        || bytes.len() > MAX_MAP_BYTES
-        || ckb_hash::blake2b_256(bytes).as_slice() != config.pool_map_hash().as_slice()
-    {
+    if tag != [0u8; 4] {
         return Err(Error::Map);
     }
-    let map = PoolMap::from_slice(bytes).map_err(|_| Error::Map)?;
-    if map.len() != usize::from(u8::from(config.pool_count())) {
+    PoolMap::parse(bytes, u8::from(config.pool_count())).map_err(|_| Error::Map)?;
+    if ckb_hash::blake2b_256(bytes).as_slice() != config.pool_map_hash().as_slice() {
         return Err(Error::Map);
-    }
-    let mut scripts = BTreeSet::new();
-    for pool in map.into_iter() {
-        let entries = pool.scripts();
-        if entries.is_empty() {
-            return Err(Error::Map);
-        }
-        for script in entries.into_iter() {
-            if !scripts.insert(script.raw_data()) {
-                return Err(Error::Map);
-            }
-        }
     }
     Ok(())
 }
