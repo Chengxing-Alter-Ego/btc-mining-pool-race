@@ -13,11 +13,9 @@ use ckb_testtool::{
 use common::{table, typed, verify};
 
 const CKB: u64 = 100_000_000;
-const FEE: u64 = 1_000_000;
 const BET_CAPACITY: u64 = 400 * CKB;
 const ABS: u64 = 0x4000_0000_0000_0000;
 const REFUND: u64 = ABS | 2_200;
-const OPEN_REFUND: u64 = ABS | 10_000;
 
 type Cell = (CellOutput, Bytes);
 
@@ -26,7 +24,6 @@ struct Bet {
     choice: u8,
     period: u64,
     refund_after: u64,
-    open_refund_after: u64,
     payout: Script,
 }
 
@@ -36,7 +33,6 @@ impl Bet {
             choice: 1,
             period: 1,
             refund_after: REFUND,
-            open_refund_after: OPEN_REFUND,
             payout: payout.clone(),
         }
     }
@@ -46,7 +42,6 @@ impl Bet {
         let mut terms = self.period.to_le_bytes().to_vec();
         terms.push(self.choice);
         terms.extend(self.refund_after.to_le_bytes());
-        terms.extend(self.open_refund_after.to_le_bytes());
         data.extend(table(&[terms, self.payout.as_slice().to_vec()]));
         let proxy = race
             .clone()
@@ -144,7 +139,7 @@ fn r_37_r_136_capacity_is_the_stake_including_the_largest_payout_lock() {
             cell.occupied_capacity(Capacity::bytes(data.len()).unwrap())
                 .unwrap()
                 .as_u64(),
-            (229 + args_len as u64) * CKB
+            (221 + args_len as u64) * CKB
         );
         f.place(vec![(cell, data)]).unwrap();
         f.place(vec![bet.cell(&f.race, exact + 1)]).unwrap();
@@ -168,7 +163,7 @@ fn r_37_r_136_capacity_is_the_stake_including_the_largest_payout_lock() {
         vec![1],
         (300 * CKB).to_le_bytes().to_vec(),
         REFUND.to_le_bytes().to_vec(),
-        OPEN_REFUND.to_le_bytes().to_vec(),
+        (ABS | 10_000).to_le_bytes().to_vec(),
         f.alice.as_slice().to_vec(),
     ]));
     assert!(f.place(vec![(valid.0.clone(), legacy.into())]).is_err());
@@ -185,27 +180,18 @@ fn r_37_r_136_capacity_is_the_stake_including_the_largest_payout_lock() {
 }
 
 #[test]
-fn bet_placement_checks_both_clocks_and_defers_round_eligibility_to_collection() {
+fn bet_placement_checks_one_clock_and_defers_round_eligibility_to_collection() {
     let mut f = Fixture::new();
     let mut bet = Bet::new(&f.alice);
     bet.choice = u8::MAX;
     bet.period = 2;
-    bet.open_refund_after = REFUND;
     f.place(vec![
         cash(&f.sponsor, 100 * CKB),
         bet.cell(&f.race, BET_CAPACITY),
     ])
     .unwrap();
-    for (refund, open) in [
-        (REFUND, REFUND - 1),
-        (2_200, OPEN_REFUND),
-        (REFUND | (1 << 63), OPEN_REFUND),
-        (REFUND, OPEN_REFUND | (1 << 63)),
-        (REFUND | (1 << 56), OPEN_REFUND),
-        (REFUND, OPEN_REFUND | (1 << 56)),
-    ] {
+    for refund in [2_200, REFUND | (1 << 63), REFUND | (1 << 56)] {
         bet.refund_after = refund;
-        bet.open_refund_after = open;
         assert!(f.place(vec![bet.cell(&f.race, BET_CAPACITY)]).is_err());
     }
 }
@@ -258,7 +244,7 @@ fn all_placed_bets_use_the_round_proxy_and_the_published_wire_format() {
 }
 
 #[test]
-fn r_40_r_41_r_70_owner_recovers_the_placed_capacity_at_the_first_deadline() {
+fn r_40_r_41_r_70_owner_recovers_the_placed_capacity_at_the_deadline() {
     let mut f = Fixture::new();
     let bet = Bet::new(&f.alice);
     let tx = f
@@ -286,19 +272,19 @@ fn r_40_r_41_r_70_owner_recovers_the_placed_capacity_at_the_first_deadline() {
 }
 
 #[test]
-fn r_84_r_85_public_refund_opens_at_the_second_deadline() {
+fn r_84_r_85_anyone_can_refund_at_the_single_deadline() {
     let mut f = Fixture::new();
     let bet = Bet::new(&f.alice);
     let tx = f.place(vec![bet.cell(&f.race, BET_CAPACITY)]).unwrap();
     let sponsor = f.input(cash(&f.sponsor, 100 * CKB));
-    let early = f.placed_input(&tx, 0, OPEN_REFUND - 1);
+    let early = f.placed_input(&tx, 0, REFUND - 1);
     let payouts = vec![cash(&f.alice, BET_CAPACITY), cash(&f.sponsor, 100 * CKB)];
     assert_eq!(
         f.check(&[sponsor.clone(), early.clone()], payouts.clone())
             .unwrap_err(),
-        42
+        9
     );
-    let mature = early.as_builder().since(OPEN_REFUND.pack()).build();
+    let mature = early.as_builder().since(REFUND.pack()).build();
     f.check(&[sponsor, mature], payouts).unwrap();
 }
 
@@ -311,12 +297,12 @@ fn r_42_each_bet_has_its_own_plain_payout_at_the_group_ordinal() {
         .place(vec![alice.clone(), cash(&f.sponsor, 100 * CKB), bob, alice])
         .unwrap();
     let sponsor = f.placed_input(&tx, 1, 0);
-    let first = f.placed_input(&tx, 0, OPEN_REFUND);
+    let first = f.placed_input(&tx, 0, REFUND);
     let second = f.placed_input(&tx, 2, REFUND);
-    let third = f.placed_input(&tx, 3, OPEN_REFUND);
+    let third = f.placed_input(&tx, 3, REFUND);
     let auth = f.input(cash(&f.bob, 100 * CKB));
     let inputs = [first, sponsor, second, third, auth];
-    let owed = BET_CAPACITY - FEE;
+    let owed = BET_CAPACITY;
     let outputs = vec![
         cash(&f.alice, owed),
         cash(&f.bob, owed + CKB),
@@ -325,10 +311,7 @@ fn r_42_each_bet_has_its_own_plain_payout_at_the_group_ordinal() {
         cash(&f.bob, 100 * CKB),
     ];
     f.check(&inputs, outputs.clone()).unwrap();
-    assert_eq!(
-        f.check(&inputs[..4], outputs[..3].to_vec()).unwrap_err(),
-        42
-    );
+    f.check(&inputs[..4], outputs[..3].to_vec()).unwrap();
 
     for (replacement, expected) in [
         (cash(&f.alice, owed + CKB), 43),
@@ -369,8 +352,8 @@ fn r_82_r_83_even_fully_funded_refunds_keep_each_round_separate() {
         .is_err());
     let tx_a = f.place(vec![this_round]).unwrap();
     let tx_b = f.place(vec![other_round]).unwrap();
-    let a = f.placed_input(&tx_a, 0, OPEN_REFUND);
-    let b = f.placed_input(&tx_b, 0, OPEN_REFUND);
+    let a = f.placed_input(&tx_a, 0, REFUND);
+    let b = f.placed_input(&tx_b, 0, REFUND);
     let payout = cash(&f.alice, BET_CAPACITY);
     f.check(std::slice::from_ref(&a), vec![payout.clone()])
         .unwrap();
@@ -395,8 +378,8 @@ fn r_124_public_refunds_cannot_mix_periods_even_with_full_payouts() {
     let first = f.place(vec![bet.cell(&f.race, BET_CAPACITY)]).unwrap();
     bet.period = 2;
     let next = f.place(vec![bet.cell(&f.race, BET_CAPACITY)]).unwrap();
-    let a = f.placed_input(&first, 0, OPEN_REFUND);
-    let b = f.placed_input(&next, 0, OPEN_REFUND);
+    let a = f.placed_input(&first, 0, REFUND);
+    let b = f.placed_input(&next, 0, REFUND);
     assert!(f
         .check(
             &[a, b],

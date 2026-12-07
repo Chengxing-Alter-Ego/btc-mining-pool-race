@@ -1,7 +1,5 @@
-use crate::{
-    check_output_proxy, config, optional, wire::BetDataReader, Error, Result, BET, FEE_CEILING,
-};
-use btc_ckb_cell_rules::{check_plain_output, require_input_lock};
+use crate::{check_output_proxy, config, optional, wire::BetDataReader, Error, Result, BET};
+use btc_ckb_cell_rules::check_plain_output;
 use ckb_std::{
     ckb_constants::Source,
     ckb_types::{core::ScriptHashType, packed::Script, prelude::*},
@@ -41,11 +39,7 @@ pub fn place(script: &Script, type_hash: &[u8; 32]) -> Result<()> {
         if args_len > MAX_PAYOUT_ARGS {
             return Err(Error::Bet);
         }
-        let refund = config::absolute(bet.terms().refund_after().unpack())?;
-        let open_refund = config::absolute(bet.terms().open_refund_after().unpack())?;
-        if open_refund < refund {
-            return Err(Error::Since);
-        }
+        config::absolute(bet.terms().refund_after().unpack())?;
 
         // The entire cell capacity is a stake. Per-period minima are checked at collection.
         if load_cell_capacity(index, source)? < config::MIN_STAKE {
@@ -69,12 +63,8 @@ pub fn refund() -> Result<()> {
             return Err(Error::Since);
         }
         let payout = ckb_hash::blake2b_256(bet.payout_lock().as_slice());
-        if since < config::absolute(bet.terms().open_refund_after().unpack())? {
-            require_input_lock(&payout)?;
-        }
-        let minimum = load_cell_capacity(index, source)?
-            .checked_sub(FEE_CEILING)
-            .ok_or(Error::Capacity)?;
+        // A sponsor pays any fee separately. Never deduct it from the stake.
+        let minimum = load_cell_capacity(index, source)?;
         // Bet group ordinal j is paid by absolute transaction output j.
         check_plain_output(index, &payout, minimum)?;
         index += 1;

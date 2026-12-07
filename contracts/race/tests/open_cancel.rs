@@ -16,7 +16,7 @@ const ABS: u64 = 0x4000_0000_0000_0000;
 const REL: u64 = 0xc000_0000_0000_0000;
 const RESULT: u64 = 10_000;
 const FEE: u64 = 1_000_000;
-const DEPOSIT: u64 = 200_000_000_000;
+const FUNDING: u64 = 200_000_000_000;
 
 fn blob(data: &[u8]) -> Vec<u8> {
     let mut out = (data.len() as u32).to_le_bytes().to_vec();
@@ -47,7 +47,6 @@ enum Change {
     RepeatedScript,
     OversizeMap,
     Phase,
-    CompPaid,
     SealRef,
     WitnessIndex,
     WitnessKind,
@@ -94,7 +93,7 @@ fn round_data(operator: &Script, map: &[u8], change: Change) -> Vec<u8> {
     let u64v = |n: u64| n.to_le_bytes().to_vec();
     let u16v = |n: u16| n.to_le_bytes().to_vec();
     let mut config = vec![
-        vec![3],
+        vec![4],
         vec![0x20; 32],
         800_000u32.to_le_bytes().to_vec(),
         vec![6],
@@ -104,15 +103,11 @@ fn round_data(operator: &Script, map: &[u8], change: Change) -> Vec<u8> {
         u64v(30_000_000_000),
         u16v(2),
         u64v(1_000),
-        u64v(ABS | 1_600),
         u64v(ABS | 2_200),
-        u64v(ABS | 5_800),
         u64v(ABS | RESULT),
         u64v(REL | 7_200),
         u64v(FEE),
         u16v(200),
-        u64v(DEPOSIT),
-        u64v(100),
         operator.as_slice().to_vec(),
     ];
     if change == Change::Boundary {
@@ -129,27 +124,19 @@ fn round_data(operator: &Script, map: &[u8], change: Change) -> Vec<u8> {
             3 => config[8] = u16v(2001),
             4 => config[3] = vec![5],
             5 => config[7] = u64v(29_999_999_999),
-            6 => config[10] = u64v(REL | 1_600),
-            7 => config[10] = u64v(ABS | 1_599),
-            8 => config[11] = u64v(ABS | 2_199),
-            9 => config[12] = u64v(ABS | 5_799),
-            10 => config[13] = u64v(ABS | 5_800),
-            11 => config[13] = u64v(ABS | (2_200 + 604_801)),
-            12 => config[14] = u64v(ABS | 7_200),
-            13 => config[14] = u64v(REL | 86_401),
-            14 => config[15] = u64v(FEE + 1),
-            15 => config[16] = u16v(1001),
-            16 => config[18] = u64v(0),
-            17 => config[17] = u64v(199),
-            18 => config[18] = u64v(u64::MAX),
-            19 => config[0] = vec![1],
-            20 => config[11] = u64v(REL | 2_200),
-            21 => config[12] = u64v(REL | 5_800),
-            22 => config[13] = u64v(REL | RESULT),
-            23 => config[17] = u64v(u64::MAX),
-            24 => config[4] = vec![4],
-            26 => config[0] = vec![2],
-            25 => config[2] = (u32::MAX - 4).to_le_bytes().to_vec(),
+            6 => config[10] = u64v(REL | 2_200),
+            7 => config[10] = u64v(ABS | 2_199),
+            8 => config[11] = u64v(ABS | 2_200),
+            9 => config[11] = u64v(ABS | (2_200 + 604_801)),
+            10 => config[11] = u64v(REL | RESULT),
+            11 => config[12] = u64v(ABS | 7_200),
+            12 => config[12] = u64v(REL | 86_401),
+            13 => config[14] = u16v(1001),
+            14 => config[13] = u64v(FEE + 1),
+            15 => config[0] = vec![3],
+            16 => config[4] = vec![4],
+            17 => config[2] = (u32::MAX - 4).to_le_bytes().to_vec(),
+            18 => config[9] = u64v(u64::MAX),
             _ => unreachable!(),
         }
     }
@@ -172,13 +159,13 @@ fn round_data(operator: &Script, map: &[u8], change: Change) -> Vec<u8> {
             .to_le_bytes()
             .to_vec();
         if which == 5 {
-            config[16] = u16v(201);
+            config[14] = u16v(201);
         }
         if which == 6 {
             config[8] = u16v(3);
         }
         if which == 7 {
-            config[13] = u64v(ABS | (RESULT + 86_401));
+            config[11] = u64v(ABS | (RESULT + 86_401));
         }
     }
     let bets = if change == Change::Nonempty {
@@ -207,7 +194,6 @@ fn round_data(operator: &Script, map: &[u8], change: Change) -> Vec<u8> {
         carry,
         table(&config),
         bets,
-        u64v(u64::from(change == Change::CompPaid)),
         seal,
     ]));
     data
@@ -233,7 +219,7 @@ fn execute(open: bool, change: Change) -> Result<u64, i8> {
             Bytes::from_static(b"sponsor"),
         )
         .unwrap();
-    let funding = ctx.create_cell(typed(&funder, None, DEPOSIT * 2), Bytes::new());
+    let funding = ctx.create_cell(typed(&funder, None, FUNDING * 2), Bytes::new());
     let mut preimage = funding.as_slice().to_vec();
     preimage.extend(1u64.to_le_bytes()); // The round occupies absolute output 1.
     let mut id = blake2b_256(preimage);
@@ -307,7 +293,7 @@ fn execute(open: bool, change: Change) -> Result<u64, i8> {
     let round = round
         .as_builder()
         .capacity(
-            (occupied + DEPOSIT + 6_800_000_000 + 3 * configured_fee + historical
+            (occupied + 6_800_000_000 + 3 * configured_fee + historical
                 - u64::from(matches!(change, Change::Unfunded | Change::Resume(9))))
             .pack(),
         )
@@ -322,7 +308,7 @@ fn execute(open: bool, change: Change) -> Result<u64, i8> {
             Change::Ready
         };
         let state = ctx.create_cell(
-            typed(&proxy, Some(race.clone()), DEPOSIT),
+            typed(&proxy, Some(race.clone()), FUNDING),
             round_data(&operator, &map, old).into(),
         );
         let since = if case == 2 {
@@ -342,7 +328,7 @@ fn execute(open: bool, change: Change) -> Result<u64, i8> {
             park = park.input(CellInput::new_builder().previous_output(auth).build());
         }
         let amount = if expired_open {
-            DEPOSIT - FEE - u64::from(case == 6)
+            FUNDING - FEE - u64::from(case == 6)
         } else {
             occupied + 30_000_000_000 - u64::from(case == 8)
         };
@@ -352,7 +338,7 @@ fn execute(open: bool, change: Change) -> Result<u64, i8> {
             .output_data(data.pack());
         if authorized {
             park = park
-                .output(typed(&operator, None, DEPOSIT + 10_000_000_000 - amount))
+                .output(typed(&operator, None, FUNDING + 10_000_000_000 - amount))
                 .output_data(Bytes::new().pack());
         }
         let tx = ctx.complete_tx(park.build());
@@ -360,7 +346,7 @@ fn execute(open: bool, change: Change) -> Result<u64, i8> {
     }
     if matches!(change, Change::Resume(_)) {
         let ready = ctx.create_cell(
-            typed(&proxy, Some(race.clone()), DEPOSIT),
+            typed(&proxy, Some(race.clone()), FUNDING),
             round_data(
                 &operator,
                 &map,
@@ -392,7 +378,7 @@ fn execute(open: bool, change: Change) -> Result<u64, i8> {
             if open {
                 10_000_000_000
             } else {
-                occupied + DEPOSIT + 6_800_000_000 + 3 * FEE
+                occupied + 6_800_000_000 + 3 * FEE
             },
         ))
         .output_data(Bytes::new().pack());
@@ -512,7 +498,6 @@ fn open_checks_identity_initial_state_proxy_capacity_and_pool_map() {
         (Change::DuplicateRound, 3),
         (Change::Nonempty, 3),
         (Change::Phase, 3),
-        (Change::CompPaid, 3),
         (Change::SealRef, 3),
         (Change::NotRound, 2),
         (Change::Unfunded, 8),
@@ -529,10 +514,9 @@ fn open_checks_identity_initial_state_proxy_capacity_and_pool_map() {
 }
 #[test]
 fn open_checks_all_amount_and_time_boundaries() {
-    for case in 0..27 {
+    for case in 0..19 {
         let code = match case {
-            6 | 12 | 20..=22 => 9,
-            23 => 8,
+            6 | 10 | 11 => 9,
             _ => 6,
         };
         assert_eq!(
