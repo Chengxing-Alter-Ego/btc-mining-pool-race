@@ -8,7 +8,6 @@ use ckb_std::ckb_types::prelude::*;
 use molecule::prelude::Entity;
 
 const MAX_MAP_BYTES: usize = 4_096;
-pub const WINDOW: u32 = 6;
 pub const MIN_STAKE: u64 = 30_000_000_000;
 pub const MAX_BETS: u16 = 2_000;
 
@@ -34,9 +33,9 @@ pub fn check(config: &RoundConfig) -> Result<()> {
     let max_fee: u64 = config.max_fee().unpack();
     let target: u32 = config.target_height().unpack();
     let depth = u8::from(config.result_depth());
-    if u8::from(config.version()) != 2
+    if u8::from(config.version()) != 3
         || depth < 5
-        || target.checked_add(WINDOW - 1 + u32::from(depth)).is_none()
+        || target.checked_add(u32::from(depth)).is_none()
         || !(2..=32).contains(&pools)
         || !(1..=MAX_BETS).contains(&max_bets)
         || u8::from(config.lead_blocks()) < 6
