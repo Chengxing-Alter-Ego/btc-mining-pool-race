@@ -31,7 +31,6 @@ pub fn settle(
     bets: &[Bet],
     matched: Option<u8>,
     rake_bps: u16,
-    compensated: bool,
 ) -> Option<Distribution> {
     if bets.is_empty() || bets.len() > 2000 || rake_bps > 1000 {
         return None;
@@ -63,11 +62,7 @@ pub fn settle(
             fee: 0,
         });
     }
-    let fee = if compensated {
-        0
-    } else {
-        u64::try_from(u128::from(pot) * u128::from(rake_bps) / 10_000).ok()?
-    };
+    let fee = u64::try_from(u128::from(pot) * u128::from(rake_bps) / 10_000).ok()?;
     let net = pot.checked_sub(fee)?;
     let mut left = net;
     let mut payouts = Vec::new();
