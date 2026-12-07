@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 462" width="960" height="462" role="img" aria-labelledby="title desc">
 <title id="title">btc-mining-pool-race 的一局怎么进行</title>
-<desc id="desc">在 CKB 上，运营方建局，玩家下注，下注被归集进名单，然后封盘。一笔对封盘后的这一局作出承诺的 Bitcoin 交易，入块高度至少比目标区块 H 早 lead_blocks 个区块。H 被压得足够深以后，任何人带上两份 SPV 证明在 CKB 上结算：合约读 H 的 coinbase，把钱付给所有人。</desc>
+<desc id="desc">从 H 起逐块验 coinbase，最先达到九成的登记组胜出。无人押中则有条件累积，六块未命中则全退。</desc>
 <style>
 text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans CJK SC',sans-serif}
 .m{font-family:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace;font-size:.93em}
@@ -61,10 +61,10 @@ text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helveti
 <text x="40" y="46" class="tb" font-size="12" font-weight="600" letter-spacing="1.5">BITCOIN</text>
 <rect x="20" y="230" width="920" height="212" rx="8" class="lc"/>
 <text x="40" y="256" class="tc" font-size="12" font-weight="600" letter-spacing="1.5">CKB</text>
-<text x="40" y="78" class="t" font-size="14" font-weight="600">区块 H 由哪个矿池挖出？</text>
-<text x="40" y="100" class="s" font-size="12.5">一个选项登记的地址合计收到 H 的 coinbase</text>
-<text x="40" y="118" class="s" font-size="12.5">输出总额的至少九成，它就胜出。</text>
-<text x="40" y="140" class="s" font-size="12.5">无人胜出时，各退原注额。</text>
+<text x="40" y="78" class="t" font-size="14" font-weight="600">哪组收款脚本最先命中？</text>
+<text x="40" y="100" class="s" font-size="12.5">从 H 起逐块看实际收款，</text>
+<text x="40" y="118" class="s" font-size="12.5">首个达到九成的登记组胜出。</text>
+<text x="40" y="140" class="s" font-size="12.5">无人押中可累积，六块未中全退。</text>
 <path d="M645,118 H757" class="lnb" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
 <text x="701" y="108" class="tb" font-size="12" text-anchor="middle">≥ <tspan class="m">lead_blocks</tspan></text>
 <path d="M791,111 H807" class="lnb" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
@@ -77,8 +77,8 @@ text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helveti
 <text x="551" y="62" class="bt" font-size="11.5" text-anchor="middle" font-weight="600">5</text>
 <text x="568" y="63" class="t" font-size="13.5" font-weight="600">在 Bitcoin 上留记录</text>
 <text x="568" y="80" class="tb" font-size="11.5">任何人</text>
-<text x="776" y="63" class="t" font-size="13.5" text-anchor="middle" font-weight="600">区块 H</text>
-<text x="776" y="80" class="s" font-size="12" text-anchor="middle">coinbase 付给某个矿池</text>
+<text x="776" y="63" class="t" font-size="13.5" text-anchor="middle" font-weight="600">H 至 H＋5</text>
+<text x="776" y="80" class="s" font-size="12" text-anchor="middle">首个达标组胜出</text>
 <text x="845" y="147" class="s" font-size="12" text-anchor="middle">+ 要求的深度</text>
 <rect x="44" y="262" width="132" height="100" rx="8" class="cc" stroke-width="1.25"/>
 <circle cx="66" cy="285" r="10" class="bc"/>
@@ -93,7 +93,7 @@ text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helveti
 <text x="221" y="290" class="t" font-size="13.5" font-weight="600">下注</text>
 <text x="194" y="311" class="tc" font-size="11.5">玩家</text>
 <text x="194" y="331" class="s" font-size="12">选一个选项，</text>
-<text x="194" y="348" class="s" font-size="12">押入 CKB</text>
+<text x="194" y="348" class="s" font-size="12">300 CKB 起</text>
 <rect x="320" y="262" width="132" height="100" rx="8" class="cc" stroke-width="1.25"/>
 <circle cx="342" cy="285" r="10" class="bc"/>
 <text x="342" y="289" class="bt" font-size="11.5" text-anchor="middle" font-weight="600">3</text>
@@ -114,15 +114,15 @@ text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helveti
 <text x="807" y="290" class="t" font-size="13.5" font-weight="600">结算</text>
 <text x="780" y="311" class="tc" font-size="11.5">任何人</text>
 <text x="780" y="331" class="s" font-size="12">读 coinbase，</text>
-<text x="780" y="348" class="s" font-size="12">付给所有人</text>
+<text x="780" y="348" class="s" font-size="12">只付赢家</text>
 <path d="M590,312 H768" class="lnc" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#ac)"/>
 <text x="679" y="304" class="tc" font-size="12.5" text-anchor="middle" font-weight="600">封盘后的这一局</text>
-<text x="679" y="329" class="s" font-size="12" text-anchor="middle">等 H 出块并压够深度</text>
+<text x="679" y="329" class="s" font-size="12" text-anchor="middle">等首命中及确认</text>
 <path d="M611,111 H534 Q524,111 524,121 V262" class="lnb" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4" marker-end="url(#ab)"/>
 <text x="514" y="207" class="tb" font-size="12.5" text-anchor="end">对封盘后的这一局作出承诺</text>
 <path d="M626,126 V190 Q626,200 636,200 H832 Q842,200 842,210 V262" class="ln" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#an)"/>
 <path d="M776,126 V200" class="ln" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="709" y="219" class="t" font-size="12.5" text-anchor="middle">两份 SPV 证明，同一枚 Client Cell</text>
+<text x="709" y="219" class="t" font-size="12.5" text-anchor="middle">2 至 7 份证明，同一 Client</text>
 <text x="44" y="396" class="s" font-size="12">运营方归集了至少一份下注以后，任何人都能把这一局办完：补录、封盘、留记录、结算。</text>
-<text x="44" y="416" class="s" font-size="12">运营方一份都没有归集时，这一局办不成，玩家各自取回下注。</text>
+<text x="44" y="416" class="s" font-size="12">未归集的注可独立退回，有历史款的空期到期后公开退款。</text>
 </svg>

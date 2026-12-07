@@ -24,7 +24,7 @@ type Cell = (CellOutput, Bytes);
 #[derive(Clone)]
 struct Bet {
     choice: u8,
-    stake: u64,
+    period: u64,
     refund_after: u64,
     open_refund_after: u64,
     payout: Script,
@@ -34,7 +34,7 @@ impl Bet {
     fn new(payout: &Script) -> Self {
         Self {
             choice: 1,
-            stake: 50 * CKB,
+            period: 1,
             refund_after: REFUND,
             open_refund_after: OPEN_REFUND,
             payout: payout.clone(),
@@ -43,13 +43,11 @@ impl Bet {
 
     fn cell(&self, race: &Script, capacity: u64) -> Cell {
         let mut data = vec![2];
-        data.extend(table(&[
-            vec![self.choice],
-            self.stake.to_le_bytes().to_vec(),
-            self.refund_after.to_le_bytes().to_vec(),
-            self.open_refund_after.to_le_bytes().to_vec(),
-            self.payout.as_slice().to_vec(),
-        ]));
+        let mut terms = self.period.to_le_bytes().to_vec();
+        terms.push(self.choice);
+        terms.extend(self.refund_after.to_le_bytes());
+        terms.extend(self.open_refund_after.to_le_bytes());
+        data.extend(table(&[terms, self.payout.as_slice().to_vec()]));
         let proxy = race
             .clone()
             .as_builder()
@@ -130,7 +128,7 @@ impl Fixture {
 }
 
 #[test]
-fn r_37_each_bet_covers_its_stake_plain_payout_and_fee() {
+fn r_37_r_136_capacity_is_the_stake_including_the_largest_payout_lock() {
     let mut f = Fixture::new();
     for args_len in [0, 20, 64] {
         let payout = f
@@ -139,26 +137,41 @@ fn r_37_each_bet_covers_its_stake_plain_payout_and_fee() {
             .as_builder()
             .args(Bytes::from(vec![7; args_len]).pack())
             .build();
-        let mut bet = Bet::new(&payout);
-        bet.stake = 400 * CKB;
-        let empty = typed(&payout, None, 0)
-            .occupied_capacity(Capacity::zero())
-            .unwrap()
-            .as_u64();
-        let exact = bet.stake + empty + FEE;
-        f.place(vec![bet.cell(&f.race, exact)]).unwrap();
+        let bet = Bet::new(&payout);
+        let exact = 300 * CKB;
+        let (cell, data) = bet.cell(&f.race, exact);
+        assert_eq!(
+            cell.occupied_capacity(Capacity::bytes(data.len()).unwrap())
+                .unwrap()
+                .as_u64(),
+            (229 + args_len as u64) * CKB
+        );
+        f.place(vec![(cell, data)]).unwrap();
+        f.place(vec![bet.cell(&f.race, exact + 1)]).unwrap();
         assert_eq!(f.place(vec![bet.cell(&f.race, exact - 1)]).unwrap_err(), 8);
     }
 
     let normal = Bet::new(&f.alice);
     let valid = normal.cell(&f.race, BET_CAPACITY);
     let mut invalid = normal.clone();
-    invalid.stake = 0;
+    invalid.period = 0;
+    assert!(f.place(vec![invalid.cell(&f.race, BET_CAPACITY)]).is_err());
     assert!(f
         .place(vec![valid.clone(), invalid.cell(&f.race, BET_CAPACITY)])
         .is_err());
-    invalid.stake = u64::MAX;
-    assert!(f.place(vec![invalid.cell(&f.race, BET_CAPACITY)]).is_err());
+    invalid.period = 2;
+    assert!(f
+        .place(vec![valid.clone(), invalid.cell(&f.race, BET_CAPACITY)])
+        .is_err());
+    let mut legacy = vec![2];
+    legacy.extend(table(&[
+        vec![1],
+        (300 * CKB).to_le_bytes().to_vec(),
+        REFUND.to_le_bytes().to_vec(),
+        OPEN_REFUND.to_le_bytes().to_vec(),
+        f.alice.as_slice().to_vec(),
+    ]));
+    assert!(f.place(vec![(valid.0.clone(), legacy.into())]).is_err());
     invalid = normal;
     invalid.payout = f
         .alice
@@ -176,7 +189,7 @@ fn bet_placement_checks_both_clocks_and_defers_round_eligibility_to_collection()
     let mut f = Fixture::new();
     let mut bet = Bet::new(&f.alice);
     bet.choice = u8::MAX;
-    bet.stake = 1;
+    bet.period = 2;
     bet.open_refund_after = REFUND;
     f.place(vec![
         cash(&f.sponsor, 100 * CKB),
@@ -373,4 +386,21 @@ fn r_82_r_83_even_fully_funded_refunds_keep_each_round_separate() {
         Bytes::new(),
     ));
     assert_eq!(f.check(&[foreign, a], vec![payout]).unwrap_err(), 41);
+}
+
+#[test]
+fn r_124_public_refunds_cannot_mix_periods_even_with_full_payouts() {
+    let mut f = Fixture::new();
+    let mut bet = Bet::new(&f.alice);
+    let first = f.place(vec![bet.cell(&f.race, BET_CAPACITY)]).unwrap();
+    bet.period = 2;
+    let next = f.place(vec![bet.cell(&f.race, BET_CAPACITY)]).unwrap();
+    let a = f.placed_input(&first, 0, OPEN_REFUND);
+    let b = f.placed_input(&next, 0, OPEN_REFUND);
+    assert!(f
+        .check(
+            &[a, b],
+            vec![cash(&f.alice, BET_CAPACITY), cash(&f.alice, BET_CAPACITY)]
+        )
+        .is_err());
 }

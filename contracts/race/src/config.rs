@@ -7,9 +7,10 @@ use ckb_std::ckb_types::prelude::*;
 use molecule::prelude::Entity;
 use race_judge::{PoolMap, MAX_POOLS};
 
-const MAX_BETS: u16 = 2_000;
+pub const MIN_STAKE: u64 = 30_000_000_000;
+pub const MAX_BETS: u16 = 2_000;
 
-fn uint16(value: Uint16) -> u16 {
+pub fn uint16(value: Uint16) -> u16 {
     u16::from_le_bytes(
         value
             .as_slice()
@@ -29,11 +30,17 @@ pub fn check(config: &RoundConfig) -> Result<()> {
     let compensation: u64 = config.omit_comp().unpack();
     let deposit: u64 = config.deposit().unpack();
     let max_fee: u64 = config.max_fee().unpack();
-    if u8::from(config.version()) != 1
+    let target: u32 = config.target_height().unpack();
+    let depth = u8::from(config.result_depth());
+    if u8::from(config.version()) != 2
+        || depth < 5
+        || target
+            .checked_add(race_judge::WINDOW - 1 + u32::from(depth))
+            .is_none()
         || !(2..=MAX_POOLS).contains(&pools)
         || !(1..=MAX_BETS).contains(&max_bets)
         || u8::from(config.lead_blocks()) < 6
-        || min_stake == 0
+        || min_stake < MIN_STAKE
         || compensation == 0
         || max_fee > FEE_CEILING
         || uint16(config.rake_bps()) > 1_000
