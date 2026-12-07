@@ -8,8 +8,8 @@ use ckb_std::{
     default_alloc, entry,
     error::SysError,
     high_level::{
-        load_cell_capacity, load_cell_lock_hash, load_cell_type, load_cell_type_hash, load_script,
-        load_script_hash,
+        load_cell_capacity, load_cell_lock, load_cell_lock_hash, load_cell_type,
+        load_cell_type_hash, load_script, load_script_hash,
     },
 };
 
@@ -25,7 +25,11 @@ mod wire {
 include!(concat!(env!("OUT_DIR"), "/fee.rs"));
 
 entry!(main);
-default_alloc!();
+// A full rollover may hold both the input and output history at once.
+// Each 300 KB state needs a 512 KiB buddy allocation.
+default_alloc!(4_096, 2_097_152, 64);
+
+const ROUND: u8 = 1;
 
 #[repr(i8)]
 #[derive(Clone, Copy)]
@@ -33,7 +37,7 @@ enum Error {
     Read = 1,
     Encoding,
     Shape,
-    RoundId,
+    PoolId,
     Proxy,
     Config,
     Map,
@@ -41,7 +45,10 @@ enum Error {
     Since,
     OtherRound,
     ForeignTypedInput = 41,
-    MissingOperator = 42,
+    MissingAuthorization = 42,
+    WrongOutputLock = 43,
+    WrongOutputContent = 44,
+    InsufficientPayout = 45,
 }
 impl From<SysError> for Error {
     fn from(_: SysError) -> Self {
@@ -52,8 +59,11 @@ impl From<CellRuleError> for Error {
     fn from(error: CellRuleError) -> Self {
         match error {
             CellRuleError::ForeignTypedInput => Self::ForeignTypedInput,
-            CellRuleError::MissingAuthorizingInput => Self::MissingOperator,
-            _ => Self::Read,
+            CellRuleError::MissingAuthorizingInput => Self::MissingAuthorization,
+            CellRuleError::WrongOutputLock => Self::WrongOutputLock,
+            CellRuleError::WrongOutputContent => Self::WrongOutputContent,
+            CellRuleError::InsufficientCapacity => Self::InsufficientPayout,
+            CellRuleError::Read => Self::Read,
         }
     }
 }
@@ -78,6 +88,24 @@ fn same_program(a: &Script, b: &Script) -> bool {
     a.code_hash().as_slice() == b.code_hash().as_slice() && a.hash_type() == b.hash_type()
 }
 
+fn check_output_proxy(script: &Script, type_hash: &[u8; 32], index: usize) -> Result<()> {
+    let lock = load_cell_lock(index, Source::GroupOutput)?;
+    if !same_program(script, &lock) || lock.args().raw_data().as_ref() != type_hash {
+        return Err(Error::Proxy);
+    }
+    Ok(())
+}
+
+fn first_kind(source: Source) -> Result<Option<u8>> {
+    let mut tag = [0u8; 1];
+    match ckb_std::syscalls::load_cell_data(&mut tag, 0, 0, source) {
+        Ok(0) => Err(Error::Shape),
+        Ok(_) | Err(SysError::LengthNotEnough(_)) => Ok(Some(tag[0])),
+        Err(SysError::IndexOutOfBound) => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
 fn validate() -> Result<()> {
     let script = load_script()?;
     let script_hash = load_script_hash()?;
@@ -99,23 +127,31 @@ fn validate() -> Result<()> {
         return Ok(());
     }
     check_other_inputs(|_, hash| hash == &script_hash)?;
-    let mut output = None;
+    let mut first_output = None;
     let mut index = 0;
     while let Some(ty) = optional(load_cell_type(index, Source::Output))? {
         if let Some(ty) = ty.filter(|ty| same_program(ty, &script)) {
             if ty.args().raw_data().as_ref() != args {
                 return Err(Error::OtherRound);
             }
-            if output.replace(index).is_some() {
-                return Err(Error::Shape);
-            }
+            first_output.get_or_insert(index);
         }
         index += 1;
     }
-    let has_input = optional(load_cell_capacity(0, Source::GroupInput))?.is_some();
-    match (has_input, output) {
-        (false, Some(index)) => round::open(&script, &script_hash, &args, index),
-        (true, None) if optional(load_cell_capacity(1, Source::GroupInput))?.is_none() => {
+    match (first_kind(Source::GroupInput)?, first_output) {
+        (None, Some(index)) => match first_kind(Source::GroupOutput)? {
+            Some(ROUND) if optional(load_cell_capacity(1, Source::GroupOutput))?.is_none() => {
+                round::open(&script, &script_hash, &args, index)
+            }
+            _ => Err(Error::Shape),
+        },
+        (Some(ROUND), Some(index))
+            if optional(load_cell_capacity(1, Source::GroupInput))?.is_none()
+                && optional(load_cell_capacity(1, Source::GroupOutput))?.is_none() =>
+        {
+            round::resume(&script, &script_hash, index)
+        }
+        (Some(ROUND), None) if optional(load_cell_capacity(1, Source::GroupInput))?.is_none() => {
             round::cancel()
         }
         _ => Err(Error::Shape),
