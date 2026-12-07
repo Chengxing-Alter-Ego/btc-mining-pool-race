@@ -26,7 +26,9 @@ mod wire {
 include!(concat!(env!("OUT_DIR"), "/fee.rs"));
 
 entry!(main);
-default_alloc!();
+// A full rollover may hold both the input and output history at once.
+// Each 300 KB state needs a 512 KiB buddy allocation.
+default_alloc!(4_096, 2_097_152, 64);
 
 const ROUND: u8 = 1;
 const BET: u8 = 2;
@@ -37,7 +39,7 @@ enum Error {
     Read = 1,
     Encoding,
     Shape,
-    RoundId,
+    PoolId,
     Proxy,
     Config,
     Map,
@@ -147,6 +149,12 @@ fn validate() -> Result<()> {
             Some(BET) => bet::place(&script, &script_hash),
             _ => Err(Error::Shape),
         },
+        (Some(ROUND), Some(index))
+            if optional(load_cell_capacity(1, Source::GroupInput))?.is_none()
+                && optional(load_cell_capacity(1, Source::GroupOutput))?.is_none() =>
+        {
+            round::resume(&script, &script_hash, index)
+        }
         (Some(ROUND), None) if optional(load_cell_capacity(1, Source::GroupInput))?.is_none() => {
             round::cancel()
         }

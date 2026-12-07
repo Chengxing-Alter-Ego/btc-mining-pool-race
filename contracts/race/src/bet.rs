@@ -1,7 +1,7 @@
 use crate::{
     check_output_proxy, config, optional, wire::BetDataReader, Error, Result, BET, FEE_CEILING,
 };
-use btc_ckb_cell_rules::{check_plain_output, require_input_lock, sum_amounts};
+use btc_ckb_cell_rules::{check_plain_output, require_input_lock};
 use ckb_std::{
     ckb_constants::Source,
     ckb_types::{core::ScriptHashType, packed::Script, prelude::*},
@@ -10,7 +10,6 @@ use ckb_std::{
 use molecule::prelude::Reader;
 
 const MAX_PAYOUT_ARGS: usize = 64;
-const SHANNONS_PER_BYTE: u64 = 100_000_000;
 
 fn read(data: &[u8]) -> Result<BetDataReader<'_>> {
     let Some((&BET, packed)) = data.split_first() else {
@@ -19,30 +18,37 @@ fn read(data: &[u8]) -> Result<BetDataReader<'_>> {
     BetDataReader::from_slice(packed).map_err(|_| Error::Encoding)
 }
 
+fn same_period(expected: &mut Option<u64>, bet: &BetDataReader<'_>) -> Result<()> {
+    let period: u64 = bet.terms().period().unpack();
+    if period == 0 || *expected.get_or_insert(period) != period {
+        return Err(Error::Bet);
+    }
+    Ok(())
+}
+
 pub fn place(script: &Script, type_hash: &[u8; 32]) -> Result<()> {
     let source = Source::GroupOutput;
     let mut index = 0;
+    let mut period = None;
     while let Some(data) = optional(load_cell_data(index, source))? {
         let bet = read(&data)?;
-        let stake: u64 = bet.stake().unpack();
+        same_period(&mut period, &bet)?;
         let payout = bet.payout_lock();
         if !ScriptHashType::verify_value(payout.hash_type().into()) {
             return Err(Error::Encoding);
         }
         let args_len = payout.args().raw_data().len();
-        if stake == 0 || args_len > MAX_PAYOUT_ARGS {
+        if args_len > MAX_PAYOUT_ARGS {
             return Err(Error::Bet);
         }
-        let refund = config::absolute(bet.refund_after().unpack())?;
-        let open_refund = config::absolute(bet.open_refund_after().unpack())?;
+        let refund = config::absolute(bet.terms().refund_after().unpack())?;
+        let open_refund = config::absolute(bet.terms().open_refund_after().unpack())?;
         if open_refund < refund {
             return Err(Error::Since);
         }
 
-        // An empty, untyped payout occupies its capacity field, code hash, hash type and args.
-        let empty_payout = (8 + 32 + 1 + args_len as u64) * SHANNONS_PER_BYTE;
-        let minimum = sum_amounts([stake, empty_payout, FEE_CEILING]).ok_or(Error::Capacity)?;
-        if load_cell_capacity(index, source)? < minimum {
+        // The entire cell capacity is a stake. Per-period minima are checked at collection.
+        if load_cell_capacity(index, source)? < config::MIN_STAKE {
             return Err(Error::Capacity);
         }
         check_output_proxy(script, type_hash, index)?;
@@ -54,14 +60,16 @@ pub fn place(script: &Script, type_hash: &[u8; 32]) -> Result<()> {
 pub fn refund() -> Result<()> {
     let source = Source::GroupInput;
     let mut index = 0;
+    let mut period = None;
     while let Some(data) = optional(load_cell_data(index, source))? {
         let bet = read(&data)?;
+        same_period(&mut period, &bet)?;
         let since = config::absolute(load_input_since(index, source)?)?;
-        if since < config::absolute(bet.refund_after().unpack())? {
+        if since < config::absolute(bet.terms().refund_after().unpack())? {
             return Err(Error::Since);
         }
         let payout = ckb_hash::blake2b_256(bet.payout_lock().as_slice());
-        if since < config::absolute(bet.open_refund_after().unpack())? {
+        if since < config::absolute(bet.terms().open_refund_after().unpack())? {
             require_input_lock(&payout)?;
         }
         let minimum = load_cell_capacity(index, source)?
