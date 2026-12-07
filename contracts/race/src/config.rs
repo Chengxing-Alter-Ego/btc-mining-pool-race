@@ -28,39 +28,28 @@ pub fn check(config: &RoundConfig) -> Result<()> {
     let pools = u8::from(config.pool_count());
     let max_bets = uint16(config.max_bets());
     let min_stake: u64 = config.min_stake().unpack();
-    let compensation: u64 = config.omit_comp().unpack();
-    let deposit: u64 = config.deposit().unpack();
     let max_fee: u64 = config.max_fee().unpack();
     let target: u32 = config.target_height().unpack();
     let depth = u8::from(config.result_depth());
-    if u8::from(config.version()) != 3
+    if u8::from(config.version()) != 4
         || depth < 5
         || target.checked_add(u32::from(depth)).is_none()
         || !(2..=32).contains(&pools)
         || !(1..=MAX_BETS).contains(&max_bets)
         || u8::from(config.lead_blocks()) < 6
         || min_stake < MIN_STAKE
-        || compensation == 0
         || max_fee > FEE_CEILING
         || uint16(config.rake_bps()) > 1_000
-        || deposit
-            < compensation
-                .checked_mul(u64::from(max_bets))
-                .ok_or(Error::Config)?
     {
         return Err(Error::Config);
     }
     let bet: u64 = config.bet_deadline().unpack();
-    let collect = absolute(config.collect_deadline().unpack())?;
     let seal = absolute(config.seal_deadline().unpack())?;
-    let settle = absolute(config.settle_after().unpack())?;
     let result = absolute(config.result_deadline().unpack())?;
     let wait = timestamp_seconds(config.refund_wait().unpack(), Timestamp::Relative)
         .ok_or(Error::Since)?;
-    if collect.checked_sub(bet).is_none_or(|gap| gap < 600)
-        || seal.checked_sub(collect).is_none_or(|gap| gap < 600)
-        || settle.checked_sub(seal).is_none_or(|gap| gap < 3_600)
-        || result <= settle
+    if seal.checked_sub(bet).is_none_or(|gap| gap < 1_200)
+        || result <= seal
         || result - seal > 7 * 86_400
         || wait > 86_400
     {

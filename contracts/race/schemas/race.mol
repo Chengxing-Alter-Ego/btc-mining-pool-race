@@ -13,15 +13,11 @@ table RoundConfig {
     min_stake: Uint64,
     max_bets: Uint16,
     bet_deadline: Uint64,
-    collect_deadline: Uint64,
     seal_deadline: Uint64,
-    settle_after: Uint64,
     result_deadline: Uint64,
     refund_wait: Uint64,
     max_fee: Uint64,
     rake_bps: Uint16,
-    deposit: Uint64,
-    omit_comp: Uint64,
     operator_lock: Script,
 }
 
@@ -32,7 +28,7 @@ struct SealRef { out_point: OutPoint, block_hash: Byte32, }
 option SealRefOpt (SealRef);
 
 table RoundData {
-    phase: byte, period: Uint64, opened_at: Uint64, carry: Uint64, config: RoundConfig, bets: BetEntryVec, comp_paid: Uint64, seal_ref: SealRefOpt,
+    phase: byte, period: Uint64, opened_at: Uint64, carry: Uint64, config: RoundConfig, bets: BetEntryVec, seal_ref: SealRefOpt,
 }
 
 table PoolRule { name: Bytes, tags: BytesVec, scripts: BytesVec, }

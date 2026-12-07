@@ -31,12 +31,10 @@ fn period(round: &RoundData) -> u64 {
 }
 
 fn fresh(round: &RoundData, phase: u8) -> Result<()> {
-    let paid: u64 = round.comp_paid().unpack();
     let height: u64 = round.opened_at().unpack();
     if u8::from(round.phase()) != phase
         || height != 0
         || !round.bets().is_empty()
-        || paid != 0
         || round.seal_ref().to_opt().is_some()
     {
         return Err(Error::Shape);
@@ -80,16 +78,7 @@ fn check_open(
     let fee: u64 = cfg.max_fee().unpack();
     let base = load_cell_occupied_capacity(index, Source::Output)?;
     let historical = carry(round);
-    let needed = sum_amounts([
-        base,
-        historical,
-        cfg.deposit().unpack(),
-        68 * CKB,
-        fee,
-        fee,
-        fee,
-    ])
-    .ok_or(Error::Capacity)?;
+    let needed = sum_amounts([base, historical, 68 * CKB, fee, fee, fee]).ok_or(Error::Capacity)?;
     if load_cell_capacity(index, Source::Output)? < needed {
         return Err(Error::Capacity);
     }
@@ -130,9 +119,7 @@ pub fn transition(script: &Script, type_hash: &[u8; 32], index: usize) -> Result
             .as_builder()
             .target_height(cfg.target_height())
             .bet_deadline(cfg.bet_deadline())
-            .collect_deadline(cfg.collect_deadline())
             .seal_deadline(cfg.seal_deadline())
-            .settle_after(cfg.settle_after())
             .result_deadline(cfg.result_deadline())
             .build();
         if cfg.as_slice() != expected.as_slice() {
