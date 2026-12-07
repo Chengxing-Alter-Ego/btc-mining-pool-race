@@ -28,13 +28,11 @@ table RoundConfig {
 struct BetNums { choice: byte, stake: Uint64, born: Uint64, }
 table BetEntry { nums: BetNums, payout_lock: Script, }
 vector BetEntryVec <BetEntry>;
-table Tranche { period: Uint64, bets: BetEntryVec, }
-vector CarryVec <Tranche>;
 struct SealRef { out_point: OutPoint, block_hash: Byte32, }
 option SealRefOpt (SealRef);
 
 table RoundData {
-    phase: byte, period: Uint64, opened_at: Uint64, carry: CarryVec, config: RoundConfig, bets: BetEntryVec, comp_paid: Uint64, seal_ref: SealRefOpt,
+    phase: byte, period: Uint64, opened_at: Uint64, carry: Uint64, config: RoundConfig, bets: BetEntryVec, comp_paid: Uint64, seal_ref: SealRefOpt,
 }
 
 table PoolRule { name: Bytes, tags: BytesVec, scripts: BytesVec, }

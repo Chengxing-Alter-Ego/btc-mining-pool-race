@@ -61,7 +61,9 @@ enum Change {
     Ready,
     EmptyReady,
     Resume(u8),
-    Exit(u8),
+    Park(u8),
+    Boundary,
+    Legacy,
 }
 
 fn pool_map(change: Change) -> Vec<u8> {
@@ -92,7 +94,7 @@ fn round_data(operator: &Script, map: &[u8], change: Change) -> Vec<u8> {
     let u64v = |n: u64| n.to_le_bytes().to_vec();
     let u16v = |n: u16| n.to_le_bytes().to_vec();
     let mut config = vec![
-        vec![2],
+        vec![3],
         vec![0x20; 32],
         800_000u32.to_le_bytes().to_vec(),
         vec![6],
@@ -113,6 +115,9 @@ fn round_data(operator: &Script, map: &[u8], change: Change) -> Vec<u8> {
         u64v(100),
         operator.as_slice().to_vec(),
     ];
+    if change == Change::Boundary {
+        config[2] = (u32::MAX - 5).to_le_bytes().to_vec();
+    }
     if change == Change::MapHash {
         config[5][0] ^= 1;
     }
@@ -143,39 +148,27 @@ fn round_data(operator: &Script, map: &[u8], change: Change) -> Vec<u8> {
             22 => config[13] = u64v(REL | RESULT),
             23 => config[17] = u64v(u64::MAX),
             24 => config[4] = vec![4],
-            25 => config[2] = (u32::MAX - 9).to_le_bytes().to_vec(),
+            26 => config[0] = vec![2],
+            25 => config[2] = (u32::MAX - 4).to_le_bytes().to_vec(),
             _ => unreachable!(),
         }
     }
     let mut nums = vec![0];
-    nums.extend(u64v(if change == Change::Resume(2) {
-        30_000_000_001
-    } else {
-        30_000_000_000
-    }));
+    nums.extend(u64v(30_000_000_000));
     nums.extend(u64v(42));
-    let payout = if matches!(change, Change::Exit(7 | 8)) {
-        long_lock(operator)
-    } else {
-        operator.clone()
-    };
-    let bet = table(&[nums, payout.as_slice().to_vec()]);
-    let carry = if matches!(
-        change,
-        Change::Ready | Change::FakeCarry | Change::Resume(_) | Change::Exit(_)
-    ) && !matches!(change, Change::Resume(3 | 11 | 12))
-    {
-        let count = if matches!(change, Change::Exit(7 | 8)) {
-            1_999
-        } else {
-            1
-        };
-        table(&[table(&[u64v(1), table(&vec![bet.clone(); count])])])
-    } else {
-        table(&[])
+    let bet = table(&[nums, operator.as_slice().to_vec()]);
+    let carry = match change {
+        Change::Resume(2) | Change::Park(4) => u64v(30_000_000_001),
+        Change::Resume(3 | 11 | 12) => u64v(0),
+        Change::Resume(13) | Change::Park(10) => u64v(29_999_999_999),
+        Change::Ready | Change::FakeCarry | Change::Resume(_) | Change::Park(_) => {
+            u64v(30_000_000_000)
+        }
+        Change::Legacy => table(&[]),
+        _ => u64v(0),
     };
     if let Change::Resume(which) = change {
-        config[2] = (if which == 4 { 800_005u32 } else { 800_006 })
+        config[2] = (if which == 4 { 800_000u32 } else { 800_001 })
             .to_le_bytes()
             .to_vec();
         if which == 5 {
@@ -201,13 +194,13 @@ fn round_data(operator: &Script, map: &[u8], change: Change) -> Vec<u8> {
     let mut data = vec![if change == Change::NotRound { 2 } else { 1 }];
     data.extend(table(&[
         vec![match change {
-            Change::EmptyReady | Change::Ready | Change::Exit(0..=4 | 7..) => 3,
+            Change::EmptyReady | Change::Ready | Change::Park(_) => 3,
             Change::Phase => 1,
             _ => 0,
         }],
         u64v(match change {
-            Change::Resume(1) => 3,
-            Change::Resume(_) | Change::WrongPeriod | Change::Exit(5..=6) => 2,
+            Change::Resume(1) | Change::Park(5) => 3,
+            Change::Resume(_) | Change::WrongPeriod => 2,
             _ => 1,
         }),
         u64v(u64::from(change == Change::OpenHeight)),
@@ -218,14 +211,6 @@ fn round_data(operator: &Script, map: &[u8], change: Change) -> Vec<u8> {
         seal,
     ]));
     data
-}
-
-fn long_lock(operator: &Script) -> Script {
-    operator
-        .clone()
-        .as_builder()
-        .args(Bytes::from(vec![7; 64]).pack())
-        .build()
 }
 
 fn execute(open: bool, change: Change) -> Result<u64, i8> {
@@ -312,14 +297,13 @@ fn execute(open: bool, change: Change) -> Result<u64, i8> {
     } else {
         FEE
     };
-    // A vector offset, a two-field batch, an inner vector and one BetEntry.
-    let carry_bytes = 28 + 86 + operator.args().raw_data().len() as u64;
-    let historical =
-        if matches!(change, Change::Resume(_)) && !matches!(change, Change::Resume(3 | 11 | 12)) {
-            30_000_000_000 - carry_bytes * 100_000_000
-        } else {
-            0
-        };
+    let historical = if matches!(change, Change::Resume(_) | Change::FakeCarry)
+        && !matches!(change, Change::Resume(3 | 11 | 12))
+    {
+        30_000_000_000
+    } else {
+        0
+    };
     let round = round
         .as_builder()
         .capacity(
@@ -330,59 +314,49 @@ fn execute(open: bool, change: Change) -> Result<u64, i8> {
         .build();
     let mut tx = TransactionBuilder::default()
         .input(CellInput::new_builder().previous_output(funding).build());
-    if let Change::Exit(case) = change {
-        let extra = if matches!(case, 7 | 8) { 1_998 } else { 0 };
-        let state = ctx.create_cell(
-            typed(&proxy, Some(race.clone()), DEPOSIT + extra * 30_000_000_000),
-            data,
-        );
-        let since = match case {
-            1 => REL | 86_399,
-            5 => ABS | RESULT,
-            6 => ABS | (RESULT - 1),
-            _ => REL | 86_400,
-        };
-        let witness = WitnessArgs::new_builder()
-            .input_type(Some(Bytes::copy_from_slice(&4u32.to_le_bytes())).pack())
-            .build()
-            .as_bytes();
-        let mut tx = TransactionBuilder::default()
-            .input(
-                CellInput::new_builder()
-                    .previous_output(state)
-                    .since(since.pack())
-                    .build(),
-            )
-            .witness(witness.pack());
-        let payout = if extra > 0 {
-            long_lock(&operator)
-        } else if case == 3 {
-            funder.clone()
+    if let Change::Park(case) = change {
+        let expired_open = matches!(case, 1 | 2 | 6 | 7 | 9 | 10);
+        let old = if expired_open {
+            Change::FakeCarry
         } else {
-            operator.clone()
+            Change::Ready
         };
-        for i in 0..=extra {
-            let short = case == 2 || (case == 8 && i == extra);
-            tx = tx
-                .output(typed(&payout, None, 30_000_000_000 - u64::from(short)))
+        let state = ctx.create_cell(
+            typed(&proxy, Some(race.clone()), DEPOSIT),
+            round_data(&operator, &map, old).into(),
+        );
+        let since = if case == 2 {
+            ABS | (RESULT - 1)
+        } else {
+            ABS | RESULT
+        };
+        let mut park = TransactionBuilder::default().input(
+            CellInput::new_builder()
+                .previous_output(state)
+                .since(since.pack())
+                .build(),
+        );
+        let authorized = !expired_open && case != 3;
+        if authorized {
+            let auth = ctx.create_cell(typed(&operator, None, 10_000_000_000), Bytes::new());
+            park = park.input(CellInput::new_builder().previous_output(auth).build());
+        }
+        let amount = if expired_open {
+            DEPOSIT - FEE - u64::from(case == 6)
+        } else {
+            occupied + 30_000_000_000 - u64::from(case == 8)
+        };
+        let destination = if case == 7 { &wrong_proxy } else { &proxy };
+        park = park
+            .output(typed(destination, Some(race.clone()), amount))
+            .output_data(data.pack());
+        if authorized {
+            park = park
+                .output(typed(&operator, None, DEPOSIT + 10_000_000_000 - amount))
                 .output_data(Bytes::new().pack());
         }
-        let tx = tx
-            .output(typed(
-                &operator,
-                None,
-                DEPOSIT - 30_000_000_000 - FEE - u64::from(case == 4),
-            ))
-            .output_data(Bytes::new().pack())
-            .build();
-        let tx = ctx.complete_tx(tx);
-        let cycles = verify(&ctx, &tx)?;
-        if case == 7 {
-            let size = tx.data().as_slice().len() + 4;
-            eprintln!("1999-entry exit: {size} bytes, {cycles} cycles");
-            assert!(size <= 512_000 && cycles <= 70_000_000);
-        }
-        return Ok(cycles);
+        let tx = ctx.complete_tx(park.build());
+        return verify(&ctx, &tx);
     }
     if matches!(change, Change::Resume(_)) {
         let ready = ctx.create_cell(
@@ -555,7 +529,7 @@ fn open_checks_identity_initial_state_proxy_capacity_and_pool_map() {
 }
 #[test]
 fn open_checks_all_amount_and_time_boundaries() {
-    for case in 0..26 {
+    for case in 0..27 {
         let code = match case {
             6 | 12 | 20..=22 => 9,
             23 => 8,
@@ -649,8 +623,8 @@ fn r_125_r_126_ready_must_keep_the_same_pool_terms_and_every_shannon() {
     execute(true, Change::Resume(11)).unwrap();
     assert!(execute(true, Change::Resume(12)).is_err());
     execute(false, Change::EmptyReady).unwrap();
-    // Gap, mutation, omission, overlap, rate, slots, deadline, owner, funding, authority.
-    for case in 1..=10 {
+    execute(true, Change::Resume(7)).unwrap();
+    for case in [1, 2, 3, 4, 5, 6, 8, 9, 10, 13] {
         assert!(
             execute(true, Change::Resume(case)).is_err(),
             "resume case {case}"
@@ -659,20 +633,31 @@ fn r_125_r_126_ready_must_keep_the_same_pool_terms_and_every_shannon() {
 }
 
 #[test]
-fn r_127_r_133_a_carry_can_only_exit_in_full_at_the_right_deadline() {
+fn r_127_only_the_original_operator_can_release_surplus_and_never_the_jackpot() {
     assert!(execute(false, Change::FakeCarry).is_err());
     assert!(execute(false, Change::Ready).is_err());
-    for case in 0..=6 {
-        assert_eq!(
-            execute(false, Change::Exit(case)).is_ok(),
-            matches!(case, 0 | 5),
-            "exit case {case}"
+    execute(false, Change::Park(0)).unwrap();
+    for case in [3, 4, 5, 8] {
+        assert!(
+            execute(false, Change::Park(case)).is_err(),
+            "park case {case}"
         );
     }
 }
 
 #[test]
-fn r_137_exit_with_1999_long_locks_fits_and_checks_the_last_recipient() {
-    execute(false, Change::Exit(7)).unwrap();
-    assert_eq!(execute(false, Change::Exit(8)), Err(45));
+fn r_133_expired_empty_period_keeps_the_prize_and_needs_no_operator() {
+    execute(false, Change::Park(1)).unwrap();
+    for case in [2, 6, 7, 10] {
+        assert!(
+            execute(false, Change::Park(case)).is_err(),
+            "empty case {case}"
+        );
+    }
+}
+
+#[test]
+fn r_123_depth_is_measured_from_h_and_a_legacy_vector_is_invalid() {
+    execute(true, Change::Boundary).unwrap();
+    assert_eq!(execute(true, Change::Legacy), Err(2));
 }
