@@ -14,7 +14,7 @@ Predict which registered payout group will receive at least 90% of the positive 
 
 1. **Open automatically.** The operator funds a deposit and fixes the options. Pools run in parallel. Periods in a pool run in sequence. A global event number is for lookup only.
 2. **Bet.** The full capacity of each Bet is at risk, starting at 300 test CKB. Check the pool, period, scripts, change and fee before signing.
-3. **Collect and seal.** The operator collects first. With a nonempty list, anyone can add missed bets during catch-up. Creation height determines priority. Sealing freezes the list.
+3. **Collect and seal.** The operator collects first. With a nonempty list, anyone can add missed bets during catch-up. Earlier blocks take priority. When the last places go to bets from one block, whoever collects first can choose among them. Other bets from that block cannot displace them or claim compensation. Sealing freezes the list.
 4. **Commit.** Anyone may record the sealed reference on Bitcoin by H minus six.
 5. **Verify.** Wait for at least five blocks on top of H. Check the commitment and the coinbase at H with two proofs against one SPV client. Later blocks only add depth.
 6. **Settle.** Pay current winners in proportion to their stakes. Charge the agreed rate once on the entire pot, including prior prizes, unless the deposit funded compensation this period. If a registered group qualifies and nobody backed it, all current stakes join the prize for the next period of the same pool. Those bets have lost and have no further claim.
