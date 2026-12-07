@@ -32,11 +32,9 @@ pub fn check(config: &RoundConfig) -> Result<()> {
     let max_fee: u64 = config.max_fee().unpack();
     let target: u32 = config.target_height().unpack();
     let depth = u8::from(config.result_depth());
-    if u8::from(config.version()) != 2
+    if u8::from(config.version()) != 3
         || depth < 5
-        || target
-            .checked_add(race_judge::WINDOW - 1 + u32::from(depth))
-            .is_none()
+        || target.checked_add(u32::from(depth)).is_none()
         || !(2..=MAX_POOLS).contains(&pools)
         || !(1..=MAX_BETS).contains(&max_bets)
         || u8::from(config.lead_blocks()) < 6

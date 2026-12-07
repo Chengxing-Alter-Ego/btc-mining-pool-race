@@ -5,6 +5,8 @@
 
 extern crate alloc;
 
+pub mod settlement;
+
 use alloc::collections::BTreeMap;
 use molecule::prelude::Reader;
 
@@ -29,18 +31,6 @@ pub enum Error {
     NotCoinbase,
     AmountOverflow,
     Height,
-    Window,
-    PastMatch,
-}
-
-pub const WINDOW: u32 = 6;
-
-/// An incomplete prefix can be displayed but cannot authorize settlement.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Observation {
-    Waiting { next: u32 },
-    Matched { height: u32, option: u8 },
-    Exhausted,
 }
 
 /// Index each registered scriptPubKey by its option in the encoded map.
@@ -80,32 +70,19 @@ impl<'a> PoolMap<'a> {
         })
     }
 
-    /// Validate a nonempty, consecutive prefix. The caller verifies inclusion,
-    /// position zero, common client and tail depth before using it on chain.
-    pub fn observe(&self, start: u32, blocks: &[(u32, &[u8])]) -> Result<Observation, Error> {
-        if blocks.is_empty() || blocks.len() > WINDOW as usize {
-            return Err(Error::Window);
+    /// Use only the coinbase at the configured Bitcoin height. The caller
+    /// verifies the proof, position zero and minimum depth before settlement.
+    pub fn at_height(
+        &self,
+        target: u32,
+        proven_height: u32,
+        raw: &[u8],
+    ) -> Result<Option<u8>, Error> {
+        if proven_height != target {
+            return Err(Error::Height);
         }
-        start.checked_add(WINDOW - 1).ok_or(Error::Height)?;
-        for (i, &(height, raw)) in blocks.iter().enumerate() {
-            if height != start + i as u32 {
-                return Err(Error::Height);
-            }
-            let tx = StrippedTransaction::parse(raw).map_err(|_| Error::InvalidEncoding)?;
-            if let Some(option) = self.winner(&tx)? {
-                if i + 1 != blocks.len() {
-                    return Err(Error::PastMatch);
-                }
-                return Ok(Observation::Matched { height, option });
-            }
-        }
-        if blocks.len() == WINDOW as usize {
-            Ok(Observation::Exhausted)
-        } else {
-            Ok(Observation::Waiting {
-                next: start + blocks.len() as u32,
-            })
-        }
+        let tx = StrippedTransaction::parse(raw).map_err(|_| Error::InvalidEncoding)?;
+        self.winner(&tx)
     }
 
     /// Return the zero-based winning option, or None for zero rewards or no 90% share.

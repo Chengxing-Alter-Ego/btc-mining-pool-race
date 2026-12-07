@@ -26,8 +26,7 @@ mod wire {
 include!(concat!(env!("OUT_DIR"), "/fee.rs"));
 
 entry!(main);
-// A full rollover may hold both the input and output history at once.
-// Each 300 KB state needs a 512 KiB buddy allocation.
+// Allow simultaneous input and output buffers for full current-period rosters.
 default_alloc!(4_096, 2_097_152, 64);
 
 const ROUND: u8 = 1;
@@ -153,7 +152,7 @@ fn validate() -> Result<()> {
             if optional(load_cell_capacity(1, Source::GroupInput))?.is_none()
                 && optional(load_cell_capacity(1, Source::GroupOutput))?.is_none() =>
         {
-            round::resume(&script, &script_hash, index)
+            round::transition(&script, &script_hash, index)
         }
         (Some(ROUND), None) if optional(load_cell_capacity(1, Source::GroupInput))?.is_none() => {
             round::cancel()

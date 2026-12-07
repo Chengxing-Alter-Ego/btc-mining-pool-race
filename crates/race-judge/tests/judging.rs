@@ -206,71 +206,24 @@ fn replays_three_consecutive_mainnet_coinbases_against_one_fixed_map() {
 }
 
 #[test]
-fn r_128_mainnet_prefix_stops_at_the_first_registered_payout() {
-    use race_judge::Observation;
+fn r_128_the_next_block_cannot_replace_a_miss_at_the_target() {
     let second = hex::decode("76a914b69ab74bd1628764e396d119a408e7f8070fd00c88ac").unwrap();
     let raw = map(&[&[A], &[&second]]);
     let pools = PoolMap::parse(&raw, 2).unwrap();
     let first = hex::decode(include_str!("fixtures/840000.hex").trim()).unwrap();
     let hit = hex::decode(include_str!("fixtures/840001.hex").trim()).unwrap();
-    let extra = hex::decode(include_str!("fixtures/840002.hex").trim()).unwrap();
-    let blocks = [
-        (840_000, first.as_slice()),
-        (840_001, hit.as_slice()),
-        (840_002, extra.as_slice()),
-    ];
-    assert_eq!(
-        pools.observe(840_000, &blocks[..1]),
-        Ok(Observation::Waiting { next: 840_001 })
-    );
-    assert_eq!(
-        pools.observe(840_000, &blocks[..2]),
-        Ok(Observation::Matched {
-            height: 840_001,
-            option: 1
-        })
-    );
-    assert_eq!(pools.observe(840_000, &blocks), Err(Error::PastMatch));
-    assert_eq!(pools.observe(840_000, &blocks[1..2]), Err(Error::Height));
-    for bad in [
-        [blocks[0], blocks[0]],
-        [blocks[0], blocks[2]],
-        [blocks[1], blocks[0]],
-    ] {
-        assert_eq!(pools.observe(840_000, &bad), Err(Error::Height));
-    }
+    assert_eq!(pools.at_height(840_000, 840_000, &first), Ok(None));
+    assert_eq!(pools.at_height(840_000, 840_001, &hit), Err(Error::Height));
+    assert_eq!(pools.at_height(840_001, 840_001, &hit), Ok(Some(1)));
 }
 
 #[test]
-fn r_129_only_six_valid_misses_exhaust_the_window() {
-    use race_judge::Observation;
+fn r_129_a_malformed_coinbase_never_authorizes_a_refund() {
     let raw = map(&[&[A], &[B]]);
     let pools = PoolMap::parse(&raw, 2).unwrap();
-    let miss = coinbase(&[(100, UNKNOWN)]);
-    let hit = coinbase(&[(9, B), (1, A)]);
-    let mut blocks: Vec<_> = (1..=7).map(|height| (height, miss.as_slice())).collect();
-    assert_eq!(pools.observe(1, &[]), Err(Error::Window));
+    assert_eq!(pools.at_height(10, 10, &[]), Err(Error::InvalidEncoding));
     assert_eq!(
-        pools.observe(1, &blocks[..5]),
-        Ok(Observation::Waiting { next: 6 })
-    );
-    assert_eq!(pools.observe(1, &blocks[..6]), Ok(Observation::Exhausted));
-    assert_eq!(pools.observe(1, &blocks), Err(Error::Window));
-    blocks[5].1 = &hit;
-    assert_eq!(
-        pools.observe(1, &blocks[..6]),
-        Ok(Observation::Matched {
-            height: 6,
-            option: 1
-        })
-    );
-    blocks[3].1 = &[];
-    assert_eq!(pools.observe(1, &blocks[..6]), Err(Error::InvalidEncoding));
-    let mut spend = miss.clone();
-    spend[5] = 1;
-    assert_eq!(pools.observe(1, &[(1, &spend)]), Err(Error::NotCoinbase));
-    assert_eq!(
-        pools.observe(u32::MAX, &[(u32::MAX, &miss)]),
+        pools.at_height(10, 9, &coinbase(&[(1, A)])),
         Err(Error::Height)
     );
 }
