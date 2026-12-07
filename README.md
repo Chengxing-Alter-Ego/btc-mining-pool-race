@@ -54,6 +54,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | Command line runs a full round on testnet | Not started |
 | Operator backend | Not started |
 | Player page | Not started |
+| [Independent omission report](tools/omission-report/README.md) | Read-only v4 observer with a replayable example |
 
 ## Planned layout
 
