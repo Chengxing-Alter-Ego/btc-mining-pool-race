@@ -15,4 +15,4 @@ check:
 # Network smoke test only. The supplied profile has no Race contract or wallet.
 e2e:
 	mkdir -p build
-	cargo run --release --locked --offline -p race-feed -- once apps/race-feed/testnet.json build/chain-only.sqlite
+	cargo run --release --locked --offline -p race-feed -- once config/feed.example.json build/chain-only.sqlite

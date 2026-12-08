@@ -48,6 +48,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | --- | --- |
 | Contracts run a full round in the test environment | Version 4 opening, cancellation, operator-only renewal and empty-period prize retention pass in CKB-VM with fixture inputs. Full-capacity bets of at least 300 test CKB and full individual refunds within one period pass in the VM. Generating Ready at settlement is pending. Target-height judging passes an offline mainnet replay. A Rust reference computes payments, carry and refunds. SPV verification and enforcement of settlement outputs remain pending. |
 | Command line runs a full round on testnet | Not started |
+| [Network configuration](docs/deployment.md) | Separate public manifests, feed profiles and indexes for mainnet and testnet. Offline configuration checks work. Neither manifest lists a deployed Race contract. |
 | Operator backend | [Read-only player feed](apps/race-feed/README.md) with incremental SQLite history, per-lock Bet pages, provisional Bitcoin observations and CKB rollback. Automatic operation and a deployed full round remain pending. |
 | Player page | Not started |
 

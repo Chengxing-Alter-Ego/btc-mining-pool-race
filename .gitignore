@@ -6,3 +6,5 @@ AGENTS.local.md
 PLAN.md
 .env
 .env.*
+/config/*.local.json
+/deployments/*.local.json
