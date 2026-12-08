@@ -1,6 +1,11 @@
 /target/
 /build/
 
+# The player page
+node_modules/
+/apps/web/dist/
+*.tsbuildinfo
+
 # Machine-local notes and secrets, never committed
 AGENTS.local.md
 PLAN.md
