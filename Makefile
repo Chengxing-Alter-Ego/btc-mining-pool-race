@@ -10,3 +10,9 @@ check:
 	cargo clippy --locked --offline --release --target $(TARGET) --features ckb-vm --bin mining-pool-race -- -D warnings
 	cargo build --locked --offline --release --target $(TARGET) --features ckb-vm --bin mining-pool-race
 	RACE_CONTRACT_ELF="$$(realpath -- "$(BUILD_DIR)/$(TARGET)/release/mining-pool-race")" cargo test --locked --offline --workspace
+
+.PHONY: e2e
+# Network smoke test only. The supplied profile has no Race contract or wallet.
+e2e:
+	mkdir -p build
+	cargo run --release --locked --offline -p race-feed -- once apps/race-feed/testnet.json build/chain-only.sqlite
