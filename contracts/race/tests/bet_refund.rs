@@ -197,6 +197,28 @@ fn bet_placement_checks_one_clock_and_defers_round_eligibility_to_collection() {
 }
 
 #[test]
+fn payout_hash_type_must_be_supported_by_ckb_outputs() {
+    let mut f = Fixture::new();
+    let first = Bet::new(&f.alice).cell(&f.race, BET_CAPACITY);
+    for hash_type in 0u8..=u8::MAX {
+        let payout = f
+            .alice
+            .clone()
+            .as_builder()
+            .hash_type(hash_type.into())
+            .build();
+        let second = Bet::new(&payout).cell(&f.race, BET_CAPACITY);
+        let error = f.place(vec![first.clone(), second]).err();
+        // A single unpayable entry would prevent the whole roster from exiting.
+        let expected = match hash_type {
+            0 | 1 | 2 | 4 => None,
+            _ => Some(2),
+        };
+        assert_eq!(error, expected, "payout hash type {hash_type}");
+    }
+}
+
+#[test]
 fn all_placed_bets_use_the_round_proxy_and_the_published_wire_format() {
     let mut f = Fixture::new();
     let valid = Bet::new(&f.alice).cell(&f.race, BET_CAPACITY);
@@ -219,15 +241,6 @@ fn all_placed_bets_use_the_round_proxy_and_the_published_wire_format() {
         );
         assert_eq!(f.place(vec![valid.clone(), bad]).unwrap_err(), 5);
     }
-    // The embedded recipient must be encodable as a CKB output lock.
-    let mut recipient = Bet::new(&f.alice);
-    recipient.payout = f.alice.clone().as_builder().hash_type(3u8.into()).build();
-    assert_eq!(
-        f.place(vec![recipient.cell(&f.race, BET_CAPACITY)])
-            .unwrap_err(),
-        2
-    );
-
     let mut other_kind = valid.1.to_vec();
     other_kind[0] = 3;
     for data in [

@@ -2,7 +2,7 @@ use crate::{check_output_proxy, config, optional, wire::BetDataReader, Error, Re
 use btc_ckb_cell_rules::check_plain_output;
 use ckb_std::{
     ckb_constants::Source,
-    ckb_types::{core::ScriptHashType, packed::Script, prelude::*},
+    ckb_types::{packed::Script, prelude::*},
     high_level::{load_cell_capacity, load_cell_data, load_input_since},
 };
 use molecule::prelude::Reader;
@@ -32,7 +32,8 @@ pub fn place(script: &Script, type_hash: &[u8; 32]) -> Result<()> {
         let bet = read(&data)?;
         same_period(&mut period, &bet)?;
         let payout = bet.payout_lock();
-        if !ScriptHashType::verify_value(payout.hash_type().into()) {
+        // Reject reserved values before a bet can block settlement or refunds.
+        if !matches!(u8::from(payout.hash_type()), 0 | 1 | 2 | 4) {
             return Err(Error::Encoding);
         }
         let args_len = payout.args().raw_data().len();
