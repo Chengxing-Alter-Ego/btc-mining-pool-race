@@ -15,6 +15,7 @@ use ckb_std::{
 
 mod bet;
 mod config;
+mod period;
 mod round;
 mod blockchain {
     pub use ckb_std::ckb_types::packed::*;
@@ -46,6 +47,7 @@ enum Error {
     Since,
     OtherRound,
     Bet,
+    Proof,
     ForeignTypedInput = 41,
     MissingAuthorization = 42,
     WrongOutputLock = 43,
@@ -149,8 +151,7 @@ fn validate() -> Result<()> {
             _ => Err(Error::Shape),
         },
         (Some(ROUND), Some(index))
-            if optional(load_cell_capacity(1, Source::GroupInput))?.is_none()
-                && optional(load_cell_capacity(1, Source::GroupOutput))?.is_none() =>
+            if optional(load_cell_capacity(1, Source::GroupOutput))?.is_none() =>
         {
             round::transition(&script, &script_hash, index)
         }

@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 Predict which registered payout group will receive at least 90% of the positive coinbase output total at Bitcoin height H. Only that block counts. Labels are informational. The registered scripts determine the result.
 
-> **Testnet PoC.** The flow below describes the design. See Progress for implemented checks. Full settlement and operator automation are pending.
+> **Testnet PoC.** The VM, SDK and player can be checked locally. No Race contract is registered. Mainnet is for observation only.
 
 ## How a round works
 
@@ -46,20 +46,20 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 
 | Milestone | Status |
 | --- | --- |
-| Contracts run a full round in the test environment | Version 4 opening, cancellation, operator-only renewal and empty-period prize retention pass in CKB-VM with fixture inputs. Full-capacity bets of at least 300 test CKB and full individual refunds within one period pass in the VM. Generating Ready at settlement is pending. Target-height judging passes an offline mainnet replay. A Rust reference computes payments, carry and refunds. SPV verification and enforcement of settlement outputs remain pending. |
-| Command line runs a full round on testnet | Not started |
+| Race v4 in CKB-VM | Opening, admission by block, displacement, sealing, SPV settlement, pending rescue, full and individual refunds, rollover and closure. Tests cover 2,000 entries. |
+| [TypeScript SDK and CLI](race-sdk/README.md) | CCC transaction builders, map generation, PSBT handoff and independent settlement. Six settlement cases are compared with real VM inputs and outputs. A live round requires deployment. |
 | [Network configuration](docs/deployment.md) | Separate public manifests, feed profiles and indexes for mainnet and testnet. Offline configuration checks work. Neither manifest lists a deployed Race contract. |
-| Operator backend | [Read-only player feed](apps/race-feed/README.md) with incremental SQLite history, per-lock Bet pages, provisional Bitcoin observations and CKB rollback. Automatic operation and a deployed full round remain pending. |
-| Player page | Not started |
+| Operator and observers | [SQLite feed](apps/race-feed/README.md), policy-driven pool checks and an [independent omission report](tools/omission-report/README.md). |
+| [Blockrace](apps/web/README.md) | Testnet4, read-only mainnet and isolated Playground. UniSat transactions require a configured testnet. |
 
 ## Contract checks
 
-Install stable Rust with rustfmt, Clippy and the RISC-V target. Fetch the locked dependencies once, then run the offline CKB-VM tests.
+Use stable Rust with rustfmt, Clippy and the RISC-V target, Python 3.11+, clang, GNU Make and Node.js 22.12+. Run `make setup` once. For existing clones containing both exact revisions, run `bash scripts/dependencies.sh /path/to/spv /path/to/ccc` first. Run `make preflight` offline to check the contracts, SDK, web app and profiles. The command writes RISC-V binaries, CKB code hashes and minimum code cell capacities to `build/preflight-testnet/`. For an unsigned ckb-cli recipe run `python3 scripts/preflight.py --lock-args PUBLIC_LOCK_ARGS` with the deployer's 20-byte public secp lock args. Inspect the recipe from that directory. No command above signs or deploys anything. Record verified on-chain outpoints and SPV identity only after deployment.
 
 ```sh
 rustup toolchain install stable --profile minimal --component rustfmt,clippy --target riscv64imac-unknown-none-elf
-cargo +stable fetch --locked
-RUSTUP_TOOLCHAIN=stable make check
+RUSTUP_TOOLCHAIN=stable make setup
+RUSTUP_TOOLCHAIN=stable make preflight
 ```
 
 Version 4 derives the pool ID by hashing the previous outpoint of input zero and absolute opening output index (little-endian u64). Periods start at one. The witness at the opening output index carries the PoolMap.
@@ -68,21 +68,21 @@ The contract uses `race-judge` to validate the pool map when a round opens. The 
 
 The PoC test build sets the contract fee ceiling to 1,000,000 shannons (0.01 CKB). A deployment selects its ceiling at build time using `RACE_FEE_CEILING_SHANNONS` and records it with the deployed script.
 
-## Planned layout
+## Layout
 
 The contract, its Molecule schema and VM integration tests are in `contracts/race/`.
 
 ```txt
 contracts/race/      The contract; data definitions live here to begin with
 crates/race-judge/   Pool mapping, target block judging and reference payouts
-crates/race-sdk/     Transaction building
-apps/                Operator backend and settlement command line; later the player page
+race-sdk/            CCC transaction builders, operator and settlement CLI
+apps/                Read-only feed and player page
 deployments/         Deployment info: networks, contract addresses, SPV instance
 ```
 
 ## Dependencies
 
-[`btc-ckb-kit`](https://github.com/EthanYuan/btc-ckb-kit): the shared kit that lets a CKB contract verify Bitcoin transactions.
+The [setup script](scripts/dependencies.sh) pins the [Rust verification crates and vectors](https://github.com/Chengxing-Alter-Ego/ckb-bitcoin-spv/tree/fd8ba4257020306c6bae466b0748bd1e42325de0/verification) and [CCC Bitcoin package](https://github.com/Chengxing-Alter-Ego/ccc/tree/28fac9297c862645996d7db9d7d90fe388b0c49a/packages/bitcoin). It compares the BTCC fixtures before building. Both revisions are on contribution forks.
 
 ## License
 

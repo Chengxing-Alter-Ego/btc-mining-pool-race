@@ -9,7 +9,7 @@ use molecule::prelude::Reader;
 
 const MAX_PAYOUT_ARGS: usize = 64;
 
-fn read(data: &[u8]) -> Result<BetDataReader<'_>> {
+pub(crate) fn read(data: &[u8]) -> Result<BetDataReader<'_>> {
     let Some((&BET, packed)) = data.split_first() else {
         return Err(Error::Shape);
     };

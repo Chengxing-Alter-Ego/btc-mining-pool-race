@@ -8,3 +8,7 @@ PLAN.md
 .env.*
 /config/*.local.json
 /deployments/*.local.json
+
+/apps/web/node_modules/
+/apps/web/dist/
+/apps/web/*.tsbuildinfo

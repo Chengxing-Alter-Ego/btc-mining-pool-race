@@ -6,7 +6,7 @@
 
 猜哪个登记收款组会在 Bitcoin 指定高度 H 收到正数 coinbase 输出总额的至少九成。只看这一块。名字和标签只作参考，实际收款脚本决定结果。
 
-> **测试网 PoC。** 以下是目标流程。已完成的部分见进度表。尚未接入完整结算或自动运营。
+> **测试网 PoC。** 合约、SDK 和玩家页面可在本地验收。尚未登记 Race 合约，主网仅供观察。
 
 ## 一期如何进行
 
@@ -46,20 +46,20 @@ H 没有命中候选时，退本期下注，历史奖金保留。证明无效或
 
 | 里程碑 | 状态 |
 | --- | --- |
-| 合约在测试环境里走完一局 | 版本 4 建局、取消、原主办方续期与空期保留奖金已用夹具通过 CKB-VM。全额下注与同一期原额独立退款通过 VM 验证，最低 300 测试 CKB。结算生成 Ready 尚待实现。指定高度判定已通过主网离线回放。Rust 参考计算覆盖分奖、累积和退款，结算时的 SPV 与输出校验尚待实现 |
-| 命令行在测试网走完一局 | 未开始 |
+| 合约 | CKB-VM 覆盖开局、按区块归集、挤出原额返还、封盘、SPV 结算、退款等待期补交证明、整局和独立退款、续期及停池，已测 2,000 份名单。 |
+| [TypeScript SDK 和命令行](race-sdk/README.zh-CN.md) | 基于 CCC 构造交易、生成映射、交接封盘 PSBT 并独立结算。六种结算结果逐字节对照 VM 用例，真实一期仍待部署联调。 |
 | [网络配置](docs/deployment.zh-CN.md) | 主网和测试网各有公开清单、只读服务配置与独立索引。可离线检查配置。两份清单均未登记 Race 合约。 |
-| 运营方后台 | [玩家只读接口](apps/race-feed/README.zh-CN.md)已支持 SQLite 增量同步、按收款 lock 查询下注、Bitcoin 暂定结果和 CKB 重组回滚。自动运营和完整赛局部署尚待完成。 |
-| 玩家页面 | 未开始 |
+| 主办方与观察者 | [SQLite 只读服务](apps/race-feed/README.zh-CN.md)、按池核对与执行，以及[独立漏单报告](tools/omission-report/README.zh-CN.md)。 |
+| [Blockrace](apps/web/README.zh-CN.md) | Testnet4、只读主网及独立练习场。UniSat 交易需要已登记合约的测试网。 |
 
 ## 合约检查
 
-安装 stable Rust、rustfmt、Clippy 与 RISC-V 目标。首次下载锁定依赖后，CKB-VM 测试可离线运行。
+使用稳定版 Rust、rustfmt、Clippy、RISC-V 目标、Python 3.11+、clang、GNU Make 和 Node.js 22.12+。首次执行 `make setup`。如本地已有两份指定提交，可先执行 `bash scripts/dependencies.sh /path/to/spv /path/to/ccc`。`make preflight` 离线检查合约、SDK、网页和配置，将 RISC-V 二进制、CKB 代码哈希及代码 Cell 最低容量写入 `build/preflight-testnet/`。如需生成 ckb-cli 部署配置，将部署人的 20 字节公开 secp lock args 传给 `python3 scripts/preflight.py --lock-args PUBLIC_LOCK_ARGS`，进入上述目录核对。以上命令均不签名、不部署。部署后再登记已核实的链上 outpoint 和 SPV 实例。
 
 ```sh
 rustup toolchain install stable --profile minimal --component rustfmt,clippy --target riscv64imac-unknown-none-elf
-cargo +stable fetch --locked
-RUSTUP_TOOLCHAIN=stable make check
+RUSTUP_TOOLCHAIN=stable make setup
+RUSTUP_TOOLCHAIN=stable make preflight
 ```
 
 版本 4 的池标识取首笔输入前序 outpoint 与开局输出绝对序号（u64 小端）的 CKB 哈希。期号从 1 递增。开局输出对应位置的 witness 携带 PoolMap。
@@ -68,21 +68,21 @@ RUSTUP_TOOLCHAIN=stable make check
 
 PoC 测试构建将合约手续费硬上限设为 1,000,000 shannon（0.01 CKB）。部署时通过 `RACE_FEE_CEILING_SHANNONS` 在构建阶段选定上限，随实际部署的脚本记录。
 
-## 计划中的目录
+## 目录
 
 合约、Molecule 数据结构和 VM 集成测试在 `contracts/race/`。
 
 ```txt
 contracts/race/      合约，数据定义先放在里面
 crates/race-judge/   矿池映射、指定高度判定和分奖参考计算
-crates/race-sdk/     交易构造
-apps/                运营方后台和结算命令行，以后的玩家页面
+race-sdk/            CCC 交易构造、运营和结算命令行
+apps/                只读服务与玩家页面
 deployments/         部署信息：网络、合约地址、SPV 实例
 ```
 
 ## 依赖
 
-[`btc-ckb-kit`](https://github.com/EthanYuan/btc-ckb-kit)：让 CKB 合约核实 Bitcoin 交易的共用工具箱。
+[准备脚本](scripts/dependencies.sh)固定了贡献 fork 中的 [Rust 验证库和向量](https://github.com/Chengxing-Alter-Ego/ckb-bitcoin-spv/tree/fd8ba4257020306c6bae466b0748bd1e42325de0/verification)及 [CCC Bitcoin 包](https://github.com/Chengxing-Alter-Ego/ccc/tree/28fac9297c862645996d7db9d7d90fe388b0c49a/packages/bitcoin)，构建前逐字节比对两份 BTCC 测试向量。
 
 ## 许可证
 
