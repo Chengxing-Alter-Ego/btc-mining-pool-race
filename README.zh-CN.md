@@ -54,12 +54,12 @@ H 没有命中候选时，退本期下注，历史奖金保留。证明无效或
 
 ## 合约检查
 
-使用稳定版 Rust、rustfmt、Clippy、RISC-V 目标、Python 3.11+、clang、GNU Make 和 Node.js 22.12+。首次执行 `make setup`。如本地已有两份指定提交，可先执行 `bash scripts/dependencies.sh /path/to/spv /path/to/ccc`。`make preflight` 离线检查合约、SDK、网页和配置，将 RISC-V 二进制、CKB 代码哈希及代码 Cell 最低容量写入 `build/preflight-testnet/`。如需生成 ckb-cli 部署配置，将部署人的 20 字节公开 secp lock args 传给 `python3 scripts/preflight.py --lock-args PUBLIC_LOCK_ARGS`，进入上述目录核对。以上命令均不签名、不部署。部署后再登记已核实的链上 outpoint 和 SPV 实例。
+使用 `rust-toolchain.toml` 固定的 Rust 1.100.0、rustfmt、Clippy、RISC-V 目标、Python 3.11+、clang、GNU Make 和 Node.js 22.12+。首次执行 `make setup`。如本地已有两份指定提交，可先执行 `bash scripts/dependencies.sh /path/to/spv /path/to/ccc`。`make preflight` 离线检查合约、SDK、网页和配置，将 RISC-V 二进制、CKB 代码哈希及代码 Cell 最低容量写入 `build/preflight-testnet/`。如需生成 ckb-cli 部署配置，将部署人的 20 字节公开 secp lock args 传给 `python3 scripts/preflight.py --lock-args PUBLIC_LOCK_ARGS`，进入上述目录核对。以上命令均不签名、不部署。部署后再登记已核实的链上 outpoint 和 SPV 实例。
 
 ```sh
-rustup toolchain install stable --profile minimal --component rustfmt,clippy --target riscv64imac-unknown-none-elf
-RUSTUP_TOOLCHAIN=stable make setup
-RUSTUP_TOOLCHAIN=stable make preflight
+rustup toolchain install --no-self-update
+make setup
+make preflight
 ```
 
 版本 4 的池标识取首笔输入前序 outpoint 与开局输出绝对序号（u64 小端）的 CKB 哈希。期号从 1 递增。开局输出对应位置的 witness 携带 PoolMap。

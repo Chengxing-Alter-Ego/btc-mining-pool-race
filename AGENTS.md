@@ -37,7 +37,7 @@ This repository is the Bitcoin mining pool race: contract, transaction building,
 
 ## Toolchain
 
-Run `make setup` from the root once, then `make preflight` offline. Use stable Rust, rustfmt, Clippy, clang, Python 3.11+, GNU Make, Node 22.12+ and the `riscv64imac-unknown-none-elf` target.
+Run `make setup` from the root once, then `make preflight` offline. Use Rust 1.100.0 from `rust-toolchain.toml`, rustfmt, Clippy, clang, Python 3.11+, GNU Make, Node 22.12+ and the `riscv64imac-unknown-none-elf` target.
 
 - Contract tests use ckb-testtool. Bitcoin-side fixtures come from real blocks.
 
