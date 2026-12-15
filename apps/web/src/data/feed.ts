@@ -149,6 +149,7 @@ export function readSnapshot(value: unknown) {
   check((bitcoin.status === 'unavailable') === (bitcoin.height === null))
   const lobby = v.lobby === null ? null : list(v.lobby).map(summary)
   const rounds = v.rounds === null ? null : page(v.rounds, summary)
+  const pools = v.deployment === null ? [] : list(record(v.deployment).pools).map(hash)
   if (v.deployment === null) check(status !== 'ready' && lobby === null && rounds === null)
   else {
     check(
@@ -158,7 +159,7 @@ export function readSnapshot(value: unknown) {
         rounds.at.hash === ckb.hash &&
         rounds.at.height === ckb.height,
     )
-    const pools = list(record(v.deployment).pools).map(hash)
+    check(new Set(pools).size === pools.length)
     check([...lobby, ...rounds.items].every((r) => pools.includes(r.pool)))
   }
   return {
@@ -170,6 +171,7 @@ export function readSnapshot(value: unknown) {
     checkedAt: seconds(v.checkedAt),
     now: seconds(v.now),
     confirmations: number(v.confirmations),
+    pools,
     lobby,
     rounds,
   }

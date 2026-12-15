@@ -47,10 +47,11 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | Milestone | Status |
 | --- | --- |
 | Race v4 in CKB-VM | Opening, admission by block, displacement, sealing, SPV settlement, pending rescue, full and individual refunds, rollover and closure. Tests cover 2,000 entries. |
-| [TypeScript SDK and CLI](race-sdk/README.md) | CCC transaction builders, map generation, PSBT handoff and independent settlement. Six settlement cases are compared with real VM inputs and outputs. A live round requires deployment. |
+| [TypeScript SDK and CLI](race-sdk/README.md) | CCC transaction builders, map generation, PSBT handoff and independent settlement. Six settlement cases are compared with real VM inputs and outputs. Testnet3 rounds include live dual-proof settlements. |
 | [Network configuration](docs/deployment.md) | Bitcoin Testnet3 and Testnet4 share CKB testnet. Each has its own manifest, feed profile and index. All three profiles, including mainnet, support offline checks. The [Testnet3 v4 runbook](docs/testnet3-runbook.md) includes a verified code cell and seven-pool profile. |
 | Operator and observers | [SQLite feed](apps/race-feed/README.md), policy-driven pool checks and an [independent omission report](tools/omission-report/README.md). |
 | [Blockrace](apps/web/README.md) | Testnet3, Testnet4, read-only mainnet and isolated Playground. UniSat transactions require a configured testnet. |
+| Pool lobby | Pool letters follow the configured watch order. Active periods and past results are separate. Links and receipts retain the full on-chain pool ID and period. |
 | Bet receipts | Follow submissions into the roster by pool, period and Bet output. The ticket checks the Bitcoin commitment window before prompting the wallet. |
 | Track | An animated gallop reacts to CKB and Bitcoin height changes. It can be paused, respects reduced motion and never forecasts the result. |
 | Live tickets | Show available rounds first, distinguish full and closed rosters, share a pool and period link and check the stake before opening UniSat. |

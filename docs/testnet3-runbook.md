@@ -62,6 +62,12 @@ Use `/?network=testnet3` on the displayed local origin. Vite proxies `/testnet3/
 5. A hit with no matching stake rolls the prize into the same pool. Preserve the terms on renewal. A miss returns current stakes and preserves any earlier carry. A timeout request still permits proof-based settlement during the wait. Uncollected bets have a separate return path. Account for network fees, operator fees, reserve and carry separately.
 6. Check the [independent omission report](../tools/omission-report/README.md) against the selected pool types. A confirmed Bet and a roster slot have different meanings. The player checks the exact submitted output against that period's roster.
 
+## Pool identity and renewal
+
+The snapshot exposes the ordered watch list in `deployment.pools`. The lobby assigns A through G in that order. Append IDs without reordering or removing earlier entries to preserve the labels. These letters have no authority over a transaction. The full pool ID is the Race type script argument. The operator lock can be shared across many pools. The payout scripts used to judge Bitcoin blocks are separate from this lock.
+
+The feed indexes confirmed CKB outputs and groups records by pool ID and period. The player polls the snapshot, then requests the roster and bets for that exact pair. A settled period remains in Past results. The operator spends its Ready output in a new opening transaction to advance the period. Cancellation of an empty pool with zero carry consumes its output. A replacement needs a fresh pool ID and watch entry.
+
 ## Test evidence
 
 Five test users entered each of the seven initial pools. The open-entry pool included five extra transactions from the same users through the React ticket, CCC UniSat adapter and a local test signing provider. The live browser showed the ten entries, four choices and 4,200 CKB. The native extension confirmation popup was outside this test. Wallet signing and the public feed ran separately.

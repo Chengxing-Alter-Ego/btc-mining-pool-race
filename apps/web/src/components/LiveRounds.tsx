@@ -26,6 +26,7 @@ import {
   formatShare,
   timeFormats,
 } from '../lib/format.ts'
+import { poolCode, splitPeriods } from '../lib/poolLabels.ts'
 import { short } from '../lib/market.ts'
 import { eventName, time } from '../lib/names.ts'
 import { RaceWind } from './Motion.tsx'
@@ -120,68 +121,88 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
   })
   const page = cursor ? older?.value : data.rounds
   const rounds = new Map<string, RoundSummary>()
-  if (!cursor) for (const r of data.lobby ?? []) rounds.set(roundId(r), r)
+  for (const r of data.lobby ?? []) rounds.set(roundId(r), r)
   for (const r of page?.items ?? []) rounds.set(roundId(r), r)
   const delayed = older?.failed || older?.value?.status === 'stale'
   const status = (item: RoundSummary) => label(item, data, f, enabled && !delayed)
   const list = [...rounds.values()].sort(
     (a, b) => Number(status(b) === f.active) - Number(status(a) === f.active),
   )
+  const { current, past } = splitPeriods(list)
   const r =
     rounds.get(selected) ??
     list.find(
       (item) => item.pool === requested && (!params.get('period') || params.get('period') === item.period),
     ) ??
-    list[0]
+    current[0] ??
+    past[0]
+  const cards = (items: RoundSummary[]) => (
+    <div className="strip">
+      {items.map((item) => (
+        <button
+          key={roundId(item)}
+          className="room"
+          title={item.pool}
+          data-id={roundId(item)}
+          data-open={status(item) === f.active}
+          aria-pressed={item === r}
+          onClick={() => {
+            select(roundId(item))
+            const url = new URL(window.location.href)
+            url.searchParams.set('pool', item.pool)
+            url.searchParams.set('period', item.period)
+            window.history.replaceState(null, '', url)
+          }}
+        >
+          <span className="status">
+            <i />
+            {status(item)}
+          </span>
+          <b className="pool-title">
+            <span className="pool-letter">{poolCode(item.pool, data.pools)}</span>
+            {t.zh ? `池 · 第 ${item.period} 期` : `· Period ${item.period}`}
+          </b>
+          <small>
+            {formatCkb(item.carry + item.fresh)} · {item.count}/{item.terms.maxBets}
+          </small>
+        </button>
+      ))}
+    </div>
+  )
   return (
     <>
-      <section className="schedule" aria-label={f.history}>
+      <section className="schedule" aria-label={f.pools}>
         <div className="flex spaced">
-          <b>{f.history}</b>
+          <h2>{f.pools}</h2>
+          <span className="pool-count">
+            {f.active} · {current.filter((item) => status(item) === f.active).length}
+          </span>
+        </div>
+        {current.length ? cards(current) : <p className="pool-empty">{f.noCurrent}</p>}
+        <details
+          className="past-periods"
+          open={!current.length || r?.outcome !== 'waiting' || !!cursor}
+        >
+          <summary>{f.history}</summary>
           <Pager
             cursor={cursor}
             next={page?.nextCursor ?? null}
             restarted={older?.value?.restarted}
             go={go}
           />
-        </div>
-        {delayed && (
-          <p className="warning" role="status">
-            {f.failed}
-          </p>
-        )}
-        {cursor && !older && <p role="status">{f.loadingPage}</p>}
-        {cursor && page && (
-          <small>
-            {f.snapshot} #{formatInt(page.at.height)}
-          </small>
-        )}
-        <div className="strip">
-          {list.map((item) => (
-            <button
-              key={roundId(item)}
-              className="room"
-              data-open={status(item) === f.active}
-              aria-pressed={item === r}
-              onClick={() => {
-                select(roundId(item))
-                const url = new URL(window.location.href)
-                url.searchParams.set('pool', item.pool)
-                url.searchParams.set('period', item.period)
-                window.history.replaceState(null, '', url)
-              }}
-            >
-              <span className="status">
-                <i />
-                {status(item)}
-              </span>
-              <b>{eventName({ pool: short(item.pool, 4), period: item.period }, t.zh)}</b>
-              <small>
-                {formatCkb(item.carry + item.fresh)} · {item.count}/{item.terms.maxBets}
-              </small>
-            </button>
-          ))}
-        </div>
+          {delayed && (
+            <p className="warning" role="status">
+              {f.failed}
+            </p>
+          )}
+          {cursor && !older && <p role="status">{f.loadingPage}</p>}
+          {cursor && page && (
+            <small>
+              {f.snapshot} #{formatInt(page.at.height)}
+            </small>
+          )}
+          {past.length ? cards(past) : <p className="pool-empty">{f.noResults}</p>}
+        </details>
       </section>
       {r && (
         <Round
@@ -241,7 +262,7 @@ function Round({
               <i />
               {state}
             </span>
-            <span>{eventName({ pool: short(r.pool, 5), period: r.period }, t.zh)}</span>
+            <span>{eventName({ pool: poolCode(r.pool, data.pools), period: r.period }, t.zh)}</span>
           </div>
           <h1>{finished ? f.pastPot : t.total}</h1>
           <div className="jackpot">
@@ -270,7 +291,7 @@ function Round({
       <div className="round-trace" role="status">
         <b>{state}</b>
         <span>
-          {eventName({ pool: short(r.pool, 6), period: r.period }, t.zh)} · {formatCkb(r.fresh + r.carry)} ·{' '}
+          {eventName({ pool: poolCode(r.pool, data.pools), period: r.period }, t.zh)} · {formatCkb(r.fresh + r.carry)} ·{' '}
           {t.roster} {r.count}/{r.terms.maxBets}
         </span>
         <a
@@ -365,6 +386,8 @@ function Round({
                 {f.retained} · {formatCkb(r.remainingCarry)}
               </p>
             )}
+            {r.outcome === 'cancelled' && <p>{f.cancelNote}</p>}
+            {r.outcome === 'refund' && <p>{f.refundNote}</p>}
             {r.settlement && <code>{r.settlement}</code>}
             {!canWrite(source.profile, false) && <small>{t.readOnly}</small>}
           </section>
@@ -405,7 +428,7 @@ function Round({
               {t.operatorFee} · {formatBps(r.terms.rakeBps)}
             </p>
             {!r.terms.currentSpv && <p className="status">{f.oldSpv}</p>}
-            <small>{f.pool}</small>
+            <small>{f.poolId} · {poolCode(r.pool, data.pools)}</small>
             <code>{r.pool}</code>
             <small>{f.opening}</small>
             <code>{r.roundRef}</code>
@@ -565,7 +588,7 @@ function BetList({ data, source, scope, stale }: Props & { scope: BetScope; stal
             <b>{formatCkb(b.stake)}</b>
           </div>
           <p>
-            {eventName({ pool: short(b.pool, 5), period: b.period }, t.zh)} · {f.option} {b.choice + 1}
+            {eventName({ pool: poolCode(b.pool, data.pools), period: b.period }, t.zh)} · {f.option} {b.choice + 1}
           </p>
           <code>{b.outpoint}</code>
           {b.state === 'returnable' &&

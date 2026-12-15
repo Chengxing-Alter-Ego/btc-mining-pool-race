@@ -355,3 +355,49 @@
   text-underline-offset: 3px;
   text-decoration-color: #78809270;
 }
+
+.live-player .schedule h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.pool-count {
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+.live-player .room .pool-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 4px 0;
+  font-size: 15px;
+}
+.pool-letter {
+  font: italic 900 16px/1 system-ui;
+  display: inline-grid;
+  place-items: center;
+  min-width: 29px;
+  height: 29px;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--wash);
+}
+.room[aria-pressed='true'] .pool-letter {
+  background: var(--accent);
+  color: #10140b;
+}
+.past-periods {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+}
+.past-periods summary {
+  padding-block: 13px 5px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.pool-empty {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 10px 0;
+}

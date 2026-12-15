@@ -109,6 +109,17 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     expect(view).not.toContain(t.feed.lookup)
     expect(html({ ...live, lobby: [], rounds: { ...page, items: [] } })).toContain(t.feed.empty)
   })
+  it('R-94: groups periods by outcome and names a pool by its watch position', () => {
+    const past = { ...round, phase: 'ready', outcome: 'refund', fee: '0', settlement: hash('8'), period: '1' }
+    const snapshot = { ...live, deployment: { pools: [hash('9'), pool] }, rounds: { ...page, items: [past, round] } }
+    const view = html(snapshot)
+    expect(view).toContain(t.feed.pools)
+    expect(view).toContain(t.feed.history)
+    expect(view).toContain('>B</span>')
+    expect(view.indexOf('data-id="' + pool + ':' + period + '"')).toBeLessThan(view.indexOf('past-periods'))
+    expect(view.indexOf('data-id="' + pool + ':1"')).toBeGreaterThan(view.indexOf('past-periods'))
+    expect(() => readSnapshot({ ...live, deployment: { pools: [pool, pool] } })).toThrow()
+  })
   it('R-96: separates the scheduled cutoff, CKB seal and confirmed refund request', () => {
     const pending = { ...round, phase: 'refundPending', sealedAt: 2300, requestAt: 11000 }
     const view = html({ ...live, lobby: [pending], rounds: { ...page, items: [pending] } })

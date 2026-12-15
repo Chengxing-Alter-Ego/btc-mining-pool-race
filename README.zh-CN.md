@@ -47,10 +47,11 @@ H 没有命中候选时，退本期下注，历史奖金保留。证明无效或
 | 里程碑 | 状态 |
 | --- | --- |
 | 合约 | CKB-VM 覆盖开局、按区块归集、挤出原额返还、封盘、SPV 结算、退款等待期补交证明、整局和独立退款、续期及停池，已测 2,000 份名单。 |
-| [TypeScript SDK 和命令行](race-sdk/README.zh-CN.md) | 基于 CCC 构造交易、生成映射、交接封盘 PSBT 并独立结算。六种结算结果逐字节对照 VM 用例，真实一期仍待部署联调。 |
+| [TypeScript SDK 和命令行](race-sdk/README.zh-CN.md) | 基于 CCC 构造交易、生成映射、交接封盘 PSBT 并独立结算。六种结算结果逐字节对照 VM 用例，Testnet3 已验证实际期次和双证明结算。 |
 | [网络配置](docs/deployment.zh-CN.md) | Bitcoin Testnet3 和 Testnet4 共用 CKB 测试网，各自使用独立清单、只读服务配置和索引。两张测试网和主网均可离线检查。[Testnet3 v4 手册](docs/testnet3-runbook.zh-CN.md)提供已核实的代码输出与七池配置。 |
 | 主办方与观察者 | [SQLite 只读服务](apps/race-feed/README.zh-CN.md)、按池核对与执行，以及[独立漏单报告](tools/omission-report/README.zh-CN.md)。 |
 | [Blockrace](apps/web/README.zh-CN.md) | Testnet3、Testnet4、只读主网及独立练习场。UniSat 交易需要已登记合约的测试网。 |
+| 奖池大厅 | 按监听清单顺序显示固定池号，进行中的期次与往期结果分开显示。链接与回执沿用完整的链上奖池 ID 和期号。 |
 | 下注回执 | 用奖池、期号和下注输出来核对是否入围。页面在调用钱包前检查 Bitcoin 承诺时间是否充足。 |
 | 赛道 | 马匹随 CKB 与 Bitcoin 高度变化调整步频和赛道光影。可暂停，遵循系统减少动态效果的设置。动画不预测赛果。 |
 | 真实测试网下注 | 优先显示可下注的局，区分已满和截止，链接定位到奖池与期号，打开 UniSat 前核对最低注额。 |
