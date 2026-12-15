@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useCopy } from '../copy/index.ts'
+import { formatCkb, ckbValue } from '../lib/format.ts'
 import { stakeAmount } from '../wallet.ts'
 import type { SourceConfig } from '../data/networks.ts'
 import type { RoundSummary } from '../data/feed.ts'
@@ -12,8 +13,17 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
   const [choice, pick] = useState(0),
     [amount, edit] = useState('')
   const round = 'round' in props ? props.round : undefined
+  const id = useId()
+  let valid = !round
+  if (round && amount) {
+    try {
+      valid = stakeAmount(amount) >= round.terms.minStake
+    } catch {
+      valid = false
+    }
+  }
   async function handle() {
-    if (busy) return
+    if (busy || !valid) return
     wait(true)
     set('')
     try {
@@ -26,42 +36,97 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
             : await wallet.place(props.profile, props.round, choice, stakeAmount(amount)),
         )
     } catch (err) {
-      set(err instanceof Error ? err.message : zh ? '钱包连接失败' : 'Wallet unavailable')
+      set(
+        err instanceof Error && err.message === 'UniSat required'
+          ? zh
+            ? '请在已安装 UniSat 的浏览器中打开，并切换到 Bitcoin ' + props.profile.manifest.network + '。'
+            : 'Open in a browser with UniSat and select the matching Bitcoin testnet.'
+          : err instanceof Error
+            ? err.message
+            : zh
+              ? '钱包连接失败'
+              : 'Wallet unavailable',
+      )
     } finally {
       wait(false)
     }
   }
   return (
-    <div className="panel feed-panel">
+    <div className={round ? 'panel feed-panel live-ticket' : 'panel feed-panel'}>
       {round && (
         <>
-          <label>
-            {zh ? '选择矿池' : 'Choose a group'}
-            <select disabled={busy} value={choice} onChange={(e) => pick(Number(e.target.value))}>
-              {round.groups.map((g, i) => (
-                <option key={i} value={i}>
-                  {i + 1} · {g.name || g.scripts[0].slice(0, 14)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {zh ? '下注金额（CKB）' : 'Stake (CKB)'}
+          <h2>{zh ? '选择收款组' : 'Choose a payout group'}</h2>
+          <div className="pick-list" role="group" aria-label={zh ? '收款组' : 'Payout groups'}>
+            {round.groups.map((g, i) => (
+              <button
+                key={i}
+                type="button"
+                disabled={busy}
+                aria-pressed={choice === i}
+                data-index={i % 4}
+                onClick={() => {
+                  pick(i)
+                  set('')
+                }}
+              >
+                <b>{i + 1}</b>
+                <span>
+                  {g.name || (zh ? '收款组 ' : 'Group ') + (i + 1)}
+                  <code>
+                    {g.scripts[0].slice(0, 8)}…{g.scripts[0].slice(-6)}
+                    {g.scripts.length > 1 ? ' +' + (g.scripts.length - 1) : ''}
+                  </code>
+                </span>
+                <em>{formatCkb(round.stakes[i])}</em>
+              </button>
+            ))}
+          </div>
+          <label htmlFor={id}>{zh ? '下注金额' : 'Stake'}</label>
+          <div className="ticket-field">
             <input
+              id={id}
               disabled={busy}
               inputMode="decimal"
+              autoComplete="off"
+              placeholder={ckbValue(round.terms.minStake)}
+              aria-invalid={!!amount && !valid}
               value={amount}
-              onChange={(e) => edit(e.target.value)}
+              onChange={(e) => {
+                edit(e.target.value)
+                set('')
+              }}
             />
-          </label>
+            <b>CKB</b>
+          </div>
+          <div className="ticket-min">
+            <span>
+              {zh ? '最低 ' : 'Minimum '}
+              {formatCkb(round.terms.minStake)}
+            </span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                edit(ckbValue(round.terms.minStake).replaceAll(',', ''))
+                set('')
+              }}
+            >
+              {zh ? '填入最低额' : 'Use minimum'}
+            </button>
+          </div>
+          {amount && !valid && (
+            <small role="alert">
+              {zh ? '请检查最低金额和小数位数，最多 8 位。' : 'Check the minimum and use up to 8 decimals.'}
+            </small>
+          )}
           <small>
             {zh
-              ? '下注可能全部损失。请核对钱包中的金额和收款地址。'
-              : 'You may lose the full stake. Check the amount and payout address in your wallet.'}
+              ? '全部注额均有损失风险。请在钱包核对金额与收款地址，入池以归集为准。'
+              : 'The entire stake is at risk. Check amount and payout in your wallet. Collection confirms entry.'}
           </small>
         </>
       )}
-      <button className="feed-action" disabled={busy || (!!round && !amount)} onClick={() => void handle()}>
+      <button className="feed-action" disabled={busy || !valid} onClick={() => void handle()}>
         {'lookup' in props
           ? zh
             ? '用 UniSat 查注单'
@@ -74,7 +139,16 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
               ? '在 UniSat 核对并下注'
               : 'Review bet in UniSat'}
       </button>
-      {status && <code role="status">{status}</code>}
+      {busy && (
+        <small role="status">{zh ? '正在核对链上状态，请查看钱包…' : 'Checking the chain and wallet…'}</small>
+      )}
+      {status && (
+        <code role="status">
+          {/^0x[0-9a-f]{64}$/.test(status) &&
+            (zh ? '交易已提交，等待上链 · ' : 'Submitted, awaiting confirmation · ')}
+          {status}
+        </code>
+      )}
     </div>
   )
 }

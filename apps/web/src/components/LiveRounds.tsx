@@ -84,19 +84,29 @@ function Pager({
   )
 }
 
-function label(r: RoundSummary, data: Snapshot, f: ReturnType<typeof useCopy>['feed']) {
+function label(r: RoundSummary, data: Snapshot, f: ReturnType<typeof useCopy>['feed'], enabled: boolean) {
   if (r.phase === 'sealed') return f.frozen
   if (r.phase === 'refundPending') return f.pending
   if (r.phase !== 'open') return f.outcome[r.outcome]
   if (data.now >= r.terms.sealDeadline) return f.eligible
   if (data.now >= r.terms.betDeadline) return f.checking
-  return r.openingConfirmed ? f.active : f.awaiting
+  if (!r.openingConfirmed) return f.awaiting
+  if (r.count >= r.terms.maxBets) return f.full
+  if (data.now + 60 >= r.terms.betDeadline) return f.closing
+  if (!enabled || !r.terms.currentSpv) return f.unavailable
+  return f.active
 }
 
 export function Races({ source, data, stale }: Props & { stale: boolean }) {
   const t = useCopy(),
     f = t.feed
   const [selected, select] = useState('')
+  const params = new URLSearchParams(globalThis.location?.search)
+  const requested = params.get('pool')
+  const enabled = canWrite(
+    source.profile,
+    stale || data.status !== 'ready' || data.bitcoin.status !== 'ready',
+  )
   const [cursor, go] = useState<string | null>(null)
   const older = useRead(cursor, data, async (signal) => {
     const result = await source.page('rounds', cursor, signal)
@@ -106,9 +116,17 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
   const rounds = new Map<string, RoundSummary>()
   if (!cursor) for (const r of data.lobby ?? []) rounds.set(roundId(r), r)
   for (const r of page?.items ?? []) rounds.set(roundId(r), r)
-  const list = [...rounds.values()],
-    r = rounds.get(selected) ?? list[0]
   const delayed = older?.failed || older?.value?.status === 'stale'
+  const status = (item: RoundSummary) => label(item, data, f, enabled && !delayed)
+  const list = [...rounds.values()].sort(
+    (a, b) => Number(status(b) === f.active) - Number(status(a) === f.active),
+  )
+  const r =
+    rounds.get(selected) ??
+    list.find(
+      (item) => item.pool === requested && (!params.get('period') || params.get('period') === item.period),
+    ) ??
+    list[0]
   return (
     <>
       <section className="schedule" aria-label={f.history}>
@@ -137,15 +155,24 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
             <button
               key={roundId(item)}
               className="room"
+              data-open={status(item) === f.active}
               aria-pressed={item === r}
-              onClick={() => select(roundId(item))}
+              onClick={() => {
+                select(roundId(item))
+                const url = new URL(window.location.href)
+                url.searchParams.set('pool', item.pool)
+                url.searchParams.set('period', item.period)
+                window.history.replaceState(null, '', url)
+              }}
             >
               <span className="status">
                 <i />
-                {label(item, data, f)}
+                {status(item)}
               </span>
               <b>{eventName({ pool: short(item.pool, 4), period: item.period }, t.zh)}</b>
-              <small>{formatCkb(item.carry + item.fresh)}</small>
+              <small>
+                {formatCkb(item.carry + item.fresh)} · {item.count}/{item.terms.maxBets}
+              </small>
             </button>
           ))}
         </div>
@@ -163,10 +190,21 @@ function Round({ r, data, source, stale }: Selected & { stale: boolean }) {
   const roster = useRead(expanded ? r.roundRef : null, data, async (signal) =>
     readRoster(await source.get('round?' + roundQuery(r), signal), r),
   )
+  const enabled = canWrite(
+    source.profile,
+    stale || data.status !== 'ready' || data.bitcoin.status !== 'ready',
+  )
+  const state = label(r, data, f, enabled)
   const finished = r.outcome !== 'waiting'
   return (
     <>
-      <section className="hero" data-stale={stale} aria-label={t.total}>
+      <section
+        className="hero"
+        data-round={roundId(r)}
+        data-open={state === f.active}
+        data-stale={stale}
+        aria-label={t.total}
+      >
         <div className="art" />
         {!stale && !finished && <RaceWind />}
         <div className="speed" />
@@ -174,7 +212,7 @@ function Round({ r, data, source, stale }: Selected & { stale: boolean }) {
           <div className="eyebrow">
             <span className="status">
               <i />
-              {label(r, data, f)}
+              {state}
             </span>
             <span>{eventName({ pool: short(r.pool, 5), period: r.period }, t.zh)}</span>
           </div>
@@ -202,12 +240,30 @@ function Round({ r, data, source, stale }: Selected & { stale: boolean }) {
           </div>
         </div>
       </section>
+      <div className="round-trace" role="status">
+        <b>{state}</b>
+        <span>
+          {short(r.pool, 6)} · {t.target} #{formatInt(r.height)}
+        </span>
+        <a
+          href={
+            'https://' +
+            (source.profile?.mainnet ? '' : 'pudge.') +
+            'explorer.nervos.org/transaction/' +
+            r.roundRef.split(':')[0]
+          }
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {f.opening} · {short(r.roundRef.split(':')[0], 7)} ↗
+        </a>
+      </div>
       <div className="arena-grid">
         <div className="live-stack">
           <section className="panel feed-panel">
             <h2>{f.scripts}</h2>
             {r.groups.map((group, i) => (
-              <div key={i} className="feed-group">
+              <div key={i} className="feed-group" data-index={i % 4}>
                 <div className="feed-pair">
                   <b>
                     {f.option} {i + 1}
@@ -242,14 +298,16 @@ function Round({ r, data, source, stale }: Selected & { stale: boolean }) {
         </div>
         <aside className="live-stack">
           {canWrite(source.profile, stale || data.status !== 'ready' || data.bitcoin.status !== 'ready') &&
-            r.phase === 'open' &&
-            r.openingConfirmed &&
-            r.terms.currentSpv &&
-            r.count < r.terms.maxBets &&
-            data.now + 60 < r.terms.betDeadline && <RaceWallet key={r.roundRef} profile={source.profile} round={r} />}
+            state === f.active && <RaceWallet key={roundId(r)} profile={source.profile} round={r} />}
           <section className="panel feed-panel">
             <h2>{t.funds}</h2>
-            <strong>{f.outcome[r.outcome]}</strong>
+            <strong>{finished ? f.outcome[r.outcome] : state}</strong>
+            {!finished && r.phase === 'open' && (
+              <p>
+                {t.roster} · {r.count} / {r.terms.maxBets} · {t.deadline} {time(r.terms.betDeadline, t.zh)}{' '}
+                UTC
+              </p>
+            )}
             {r.fee !== null && (
               <p>
                 {t.commission} · {formatCkb(r.fee)}
@@ -261,7 +319,7 @@ function Round({ r, data, source, stale }: Selected & { stale: boolean }) {
               </p>
             )}
             {r.settlement && <code>{r.settlement}</code>}
-            <small>{t.readOnly}</small>
+            {!canWrite(source.profile, false) && <small>{t.readOnly}</small>}
           </section>
           <Target {...{ r, data, source }} stale={stale} />
           <section className="panel feed-panel">
@@ -328,7 +386,18 @@ function Target({ r, data, source, stale }: Selected & { stale: boolean }) {
       {!available || result?.failed ? (
         <p role="status">{f.noTarget}</p>
       ) : waiting || block === null ? (
-        <p>{t.waitingBlock}</p>
+        <p>
+          {t.waitingBlock}
+          {waiting && data.bitcoin.height !== null && (
+            <strong>
+              {' '}
+              ·{' '}
+              {t.zh
+                ? '还差 ' + (r.height - data.bitcoin.height) + ' 块'
+                : r.height - data.bitcoin.height + ' blocks to go'}
+            </strong>
+          )}
+        </p>
       ) : !block ? (
         <p>{f.checkingBlock}</p>
       ) : (

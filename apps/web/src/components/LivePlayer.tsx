@@ -117,7 +117,7 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
             <div className="offline-copy">
               <span className="status">
                 <i />
-                {t.readOnly}
+                {main || !source.profile?.manifest.deployment ? t.readOnly : title}
               </span>
               <h1 role="status">{title}</h1>
               {data

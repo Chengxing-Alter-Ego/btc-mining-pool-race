@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
 import { copies, languages } from '../copy/index.ts'
-import { createTestnet } from './testnet.ts'
+import { createTestnet, connectNetwork } from './testnet.ts'
 import { readBets, readRoster, readSnapshot, readTarget, roundId } from './feed.ts'
 
 const hash = (c: string) => '0x' + c.repeat(64)
@@ -283,4 +283,37 @@ it('6.3: ignores cached browser credentials and accepts only the configured feed
     '/v1/snapshot',
     expect.objectContaining({ credentials: 'omit', cache: 'no-store', redirect: 'error' }),
   )
+})
+
+describe.each(languages)('R-94: deployed testnet entry (%s)', (lang) => {
+  const t = copies[lang]
+  function view(count: number, now: number, stale = false) {
+    vi.stubGlobal('location', { search: '?lang=' + lang + '&network=testnet3' })
+    const source = connectNetwork('?network=testnet3')
+    const profile = { ...source.profile!, manifest: { ...source.profile!.manifest, deployment: {} as never } }
+    const item = { ...round, count }
+    const data = readSnapshot({ ...live, now, lobby: [item], rounds: { ...page, items: [item] } })
+    return renderToStaticMarkup(
+      <App
+        source={{ ...source, profile, getSnapshot: () => ({ data, status: stale ? 'stale' : data.status }) }}
+      />,
+    )
+  }
+  it('offers a labelled ticket without a conflicting read-only message', () => {
+    const html = view(1, 100)
+    expect(html).toContain('live-ticket')
+    expect(html).toContain(t.feed.active)
+    expect(html).not.toContain(t.readOnly)
+    expect(html).not.toContain(t.feed.outcome.waiting)
+    expect(html).toContain('inputMode="decimal"')
+    expect(html).toContain('300 CKB')
+    expect(html).toContain('data-round="' + pool + ':' + period + '"')
+  })
+  it('explains full rosters and protects the final minute and stale snapshots', () => {
+    expect(view(2, 200)).toContain(lang === 'zh-CN' ? '名额已满' : 'Roster full')
+    for (const html of [view(2, 200), view(1, 940), view(1, 200, true)]) {
+      expect(html).not.toContain('live-ticket')
+      expect(html).not.toContain(t.readOnly)
+    }
+  })
 })
