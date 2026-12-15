@@ -2,7 +2,7 @@ English | [简体中文](deployment.zh-CN.md)
 
 # Race network configuration
 
-Run a read-only feed for each network you use. [Testnet3](../deployments/testnet3.json) and [Testnet4](../deployments/testnet.json) share CKB testnet but have different Bitcoin genesis blocks. Use a separate SQLite file for each. [Mainnet](../deployments/mainnet.json) is read-only. All three manifests have `deployment: null`, so a healthy feed can show chain heights but cannot enable transactions.
+Run a read-only feed for each network you use. [Testnet3](../deployments/testnet3.json) and [Testnet4](../deployments/testnet.json) share CKB testnet but have different Bitcoin genesis blocks. Use a separate SQLite file for each. [Mainnet](../deployments/mainnet.json) is read-only. All three default manifests have `deployment: null`, so a healthy feed can show chain heights but cannot enable transactions. Use the [recorded Testnet3 v4 deployment](testnet3-runbook.md) for a configured feed and a matching player build.
 
 ## Start independent feeds
 

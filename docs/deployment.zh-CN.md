@@ -2,7 +2,7 @@
 
 # Race 网络配置
 
-按需为每张网启动一个只读服务。[Testnet3](../deployments/testnet3.json) 和 [Testnet4](../deployments/testnet.json) 共用 CKB 测试网，Bitcoin 创世块不同，须分别使用独立的 SQLite 文件。[主网](../deployments/mainnet.json)只读。三份清单的 `deployment` 均为 `null`，服务接通后可查看高度，交易功能保持关闭。
+按需为每张网启动一个只读服务。[Testnet3](../deployments/testnet3.json) 和 [Testnet4](../deployments/testnet.json) 共用 CKB 测试网，Bitcoin 创世块不同，须分别使用独立的 SQLite 文件。[主网](../deployments/mainnet.json)只读。三份默认清单的 `deployment` 均为 `null`，服务接通后可查看高度，交易功能保持关闭。 使用[已登记的 Testnet3 v4 部署](testnet3-runbook.zh-CN.md)可运行已配置的只读服务并构建配套网页。
 
 ## 启动独立服务
 

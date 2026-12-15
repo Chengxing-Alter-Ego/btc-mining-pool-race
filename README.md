@@ -48,7 +48,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | --- | --- |
 | Race v4 in CKB-VM | Opening, admission by block, displacement, sealing, SPV settlement, pending rescue, full and individual refunds, rollover and closure. Tests cover 2,000 entries. |
 | [TypeScript SDK and CLI](race-sdk/README.md) | CCC transaction builders, map generation, PSBT handoff and independent settlement. Six settlement cases are compared with real VM inputs and outputs. A live round requires deployment. |
-| [Network configuration](docs/deployment.md) | Bitcoin Testnet3 and Testnet4 share CKB testnet. Each has its own manifest, feed profile and index. All three profiles, including mainnet, support offline checks. No Race deployment is registered. |
+| [Network configuration](docs/deployment.md) | Bitcoin Testnet3 and Testnet4 share CKB testnet. Each has its own manifest, feed profile and index. All three profiles, including mainnet, support offline checks. The [Testnet3 v4 runbook](docs/testnet3-runbook.md) includes a verified code cell and seven-pool profile. |
 | Operator and observers | [SQLite feed](apps/race-feed/README.md), policy-driven pool checks and an [independent omission report](tools/omission-report/README.md). |
 | [Blockrace](apps/web/README.md) | Testnet3, Testnet4, read-only mainnet and isolated Playground. UniSat transactions require a configured testnet. |
 | Bet receipts | Follow submissions into the roster by pool, period and Bet output. The ticket checks the Bitcoin commitment window before prompting the wallet. |
