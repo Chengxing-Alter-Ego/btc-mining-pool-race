@@ -301,6 +301,9 @@ describe.each(languages)('R-94: deployed testnet entry (%s)', (lang) => {
   }
   it('offers a labelled ticket without a conflicting read-only message', () => {
     const html = view(1, 100)
+    expect(html).toContain('data-ckb="'+live.ckb.height+'"')
+    expect(html).toContain('data-btc="'+live.bitcoin.block.height+'"')
+    expect(view(1,100,true)).not.toContain('class="wind"')
     expect(html).toContain('live-ticket')
     expect(html).toContain(t.feed.active)
     expect(html).not.toContain(t.readOnly)

@@ -206,7 +206,9 @@ function Round({ r, data, source, stale }: Selected & { stale: boolean }) {
         aria-label={t.total}
       >
         <div className="art" />
-        {!stale && !finished && <RaceWind />}
+        {!stale && !finished && data.status === 'ready' && data.bitcoin.status === 'ready' && (
+          <RaceWind ckb={data.ckb.height} btc={data.bitcoin.height} />
+        )}
         <div className="speed" />
         <div className="hero-content">
           <div className="eyebrow">
@@ -243,7 +245,7 @@ function Round({ r, data, source, stale }: Selected & { stale: boolean }) {
       <div className="round-trace" role="status">
         <b>{state}</b>
         <span>
-          {short(r.pool, 6)} · {t.target} #{formatInt(r.height)}
+          {eventName({ pool: short(r.pool, 6), period: r.period }, t.zh)} · {formatCkb(r.fresh + r.carry)} · {t.roster} {r.count}/{r.terms.maxBets}
         </span>
         <a
           href={

@@ -1,20 +1,62 @@
-/* Keep the artwork anchored. The three wakes trail behind the manes. */
+/* The still stays visible until a frame has painted. */
 .wind,
 .time-rail {
   position: absolute;
   pointer-events: none;
 }
 .wind {
-  inset: 0;
+  inset: 0 0 0 auto;
   height: 100%;
-  width: 100%;
+  width: 75%;
+  mask-image: linear-gradient(to right, transparent, #000 21%);
   z-index: -1;
-  mix-blend-mode: screen;
-}
-.wind path,
-.wind circle {
   opacity: 0;
 }
+.wind-toggle {
+  position: absolute;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  bottom: 12px;
+  right: 12px;
+  height: 32px;
+  width: 32px;
+  color: white;
+  background: #09121fd9;
+  border: 1px solid #a5d8da66;
+  border-radius: 50%;
+  z-index: 2;
+}
+.wind-toggle:is(:hover,:focus-visible) {
+  border-color: var(--accent, #d4ff52);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wind[data-painted] { opacity: 1; }
+  .wind[data-painted] + .wind-toggle { display: flex; }
+  .hero:has(.wind[data-painted]) .art { visibility: hidden; }
+  .hero:has(.wind[data-painted]) .speed {
+    background: linear-gradient(90deg, #0d1217, #0d1217db 23%, transparent 49%);
+  }
+  @media (max-width: 1000px) {
+    .wind { width: 87%; }
+  }
+  @media (max-width: 760px) {
+    .hero:has(.wind[data-painted]) {
+      display: flex;
+      align-items: end;
+      padding-top: 140px;
+    }
+    .hero:has(.wind[data-painted]) .speed { background: none; }
+    .wind {
+      height: 150px;
+      width: 100%;
+      mask-image: linear-gradient(0deg, transparent, #000 11%);
+    }
+    .wind-toggle { top: 8px; right: 8px; bottom: auto; }
+    .hero:has(.wind[data-painted]) .hero-content { padding-top: 10px; }
+  }
+}
+
 .time-rail {
   inset: auto 0 0;
   height: 3px;
@@ -136,14 +178,6 @@
 .steps-track[data-playing='true'] [aria-current]::after {
   opacity: .42;
 }
-@media (max-width: 540px) {
-  .wind {
-    inset: -2% auto auto 4%;
-    width: 111%;
-    height: 93%;
-    mask-image: linear-gradient(90deg, transparent 35%, #000 65%);
-  }
-}
 @media (max-width: 370px) {
   .play-actions {
     gap: 4px;
@@ -155,17 +189,6 @@
 
 /* The base layout is also the reduced-motion presentation. */
 @media (prefers-reduced-motion: no-preference) {
-  .wind path {
-    stroke-width: 1.4;
-    vector-effect: non-scaling-stroke;
-    animation: wake linear infinite;
-  }
-  .wind path:nth-child(3n + 1) {
-    stroke-width: 2;
-  }
-  .wind circle {
-    animation: dust ease-out infinite;
-  }
   .hero[data-stage='seal']::after,
   .finish-card[data-awarded='true']::after,
   .confirmations [data-confirmed='true'] {
@@ -226,18 +249,6 @@
   dialog[open]::backdrop {
     animation: dim-in .2s ease-out;
   }
-}
-@keyframes wake {
-  from { opacity: 0; stroke-dashoffset: 26; }
-  22% { opacity: .9; }
-  70% { opacity: .52; }
-  to { opacity: 0; stroke-dashoffset: -100; }
-}
-@keyframes dust {
-  from { opacity: 0; transform: translate(16px, 15px); }
-  18% { opacity: .95; }
-  60% { opacity: .55; }
-  to { opacity: 0; transform: translate(-126px, -31px); }
 }
 @keyframes tick-over {
   from { opacity: .4; transform: translateY(-55%); }
