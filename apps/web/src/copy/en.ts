@@ -60,6 +60,7 @@ export const en = {
     oldSpv: 'The round uses a different SPV instance.',
     frozen: 'Sealed',
     pending: 'Refund requested',
+    noWindow: 'Too late for BTC commitment',
     active: 'Betting open',
     full: 'Roster full',
     closing: 'Entry closed',

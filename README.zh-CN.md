@@ -51,6 +51,7 @@ H 没有命中候选时，退本期下注，历史奖金保留。证明无效或
 | [网络配置](docs/deployment.zh-CN.md) | Bitcoin Testnet3 和 Testnet4 共用 CKB 测试网，各自使用独立清单、只读服务配置和索引。两张测试网和主网均可离线检查，均未登记 Race 合约。 |
 | 主办方与观察者 | [SQLite 只读服务](apps/race-feed/README.zh-CN.md)、按池核对与执行，以及[独立漏单报告](tools/omission-report/README.zh-CN.md)。 |
 | [Blockrace](apps/web/README.zh-CN.md) | Testnet3、Testnet4、只读主网及独立练习场。UniSat 交易需要已登记合约的测试网。 |
+| 下注回执 | 用奖池、期号和下注输出来核对是否入围。页面在调用钱包前检查 Bitcoin 承诺时间是否充足。 |
 | 赛道 | 马匹随 CKB 与 Bitcoin 高度变化调整步频和赛道光影。可暂停，遵循系统减少动态效果的设置。动画不预测赛果。 |
 | 真实测试网下注 | 优先显示可下注的局，区分已满和截止，链接定位到奖池与期号，打开 UniSat 前核对最低注额。 |
 | 玩法问答 | 在练习场或网络页的页眉打开问答，查询下注是否入池、赛果、分奖、滚存和退款。 |

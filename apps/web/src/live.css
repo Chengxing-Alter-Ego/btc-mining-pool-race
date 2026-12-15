@@ -48,7 +48,7 @@
   margin-block: 18px;
 }
 .live-player .strip {
-  grid-auto-columns: minmax(186px, max-content);
+  grid-auto-columns: minmax(min(212px, 78vw), max-content);
   scrollbar-width: thin;
   padding-bottom: 8px;
 }
@@ -337,4 +337,21 @@
   .round-trace a {
     margin: 0;
   }
+}
+
+.live-player .room b {
+  text-wrap: balance;
+}
+.live-player .room .status {
+  align-self: flex-start;
+}
+.sent-bets a,
+.live-player details code a:hover {
+  color: var(--accent);
+}
+.live-player details code a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: #78809270;
 }

@@ -21,3 +21,14 @@ export function stakeAmount(value: string) {
   if (n <= 0n || n > 0xffffffffffffffffn) throw Error('Invalid CKB amount')
   return n
 }
+
+// Mirror the SDK's entry estimate for display. The builder checks live chain data again.
+export function entryFits(
+  target: number,
+  tip: number | null,
+  lead: number | undefined,
+  now: number,
+  seal: number,
+) {
+  return tip !== null && lead !== undefined && tip + Math.ceil((seal - now) / 600) + 1 <= target - lead
+}

@@ -1,3 +1,5 @@
+import { entryFits } from '../wallet.ts'
+import { SubmittedBets } from './SubmittedBets.tsx'
 import { RaceWallet } from './RaceWallet.tsx'
 import { canWrite } from '../wallet.ts'
 import { useEffect, useEffectEvent, useState } from 'react'
@@ -93,7 +95,10 @@ function label(r: RoundSummary, data: Snapshot, f: ReturnType<typeof useCopy>['f
   if (!r.openingConfirmed) return f.awaiting
   if (r.count >= r.terms.maxBets) return f.full
   if (data.now + 60 >= r.terms.betDeadline) return f.closing
-  if (!enabled || !r.terms.currentSpv) return f.unavailable
+  if (!enabled || !r.terms.currentSpv || !r.openingRef || !r.mappingBytes || !r.termsHash)
+    return f.unavailable
+  if (!entryFits(r.height, data.bitcoin.height, r.terms.leadBlocks, data.now, r.terms.sealDeadline))
+    return f.noWindow
   return f.active
 }
 
@@ -101,6 +106,7 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
   const t = useCopy(),
     f = t.feed
   const [selected, select] = useState('')
+  const [sent, record] = useState<Record<string, string[]>>({})
   const params = new URLSearchParams(globalThis.location?.search)
   const requested = params.get('pool')
   const enabled = canWrite(
@@ -177,17 +183,36 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
           ))}
         </div>
       </section>
-      {r && <Round key={roundId(r)} {...{ r, source, data }} stale={stale || !!delayed} />}
+      {r && (
+        <Round
+          key={roundId(r)}
+          {...{ r, source, data }}
+          stale={stale || !!delayed}
+          hashes={sent[roundId(r)] ?? []}
+          onSent={(id) => record((prev) => ({ ...prev, [roundId(r)]: [id, ...(prev[roundId(r)] ?? [])] }))}
+        />
+      )}
     </>
   )
 }
 
-function Round({ r, data, source, stale }: Selected & { stale: boolean }) {
+function Round({
+  r,
+  data,
+  source,
+  stale,
+  hashes,
+  onSent,
+}: Selected & {
+  stale: boolean
+  hashes: string[]
+  onSent: (id: string) => void
+}) {
   const t = useCopy(),
     f = t.feed
   const [expanded, expand] = useState(false)
   const [tickets, showTickets] = useState(false)
-  const roster = useRead(expanded ? r.roundRef : null, data, async (signal) =>
+  const roster = useRead(expanded || hashes.length ? r.roundRef : null, data, async (signal) =>
     readRoster(await source.get('round?' + roundQuery(r), signal), r),
   )
   const enabled = canWrite(
@@ -245,7 +270,8 @@ function Round({ r, data, source, stale }: Selected & { stale: boolean }) {
       <div className="round-trace" role="status">
         <b>{state}</b>
         <span>
-          {eventName({ pool: short(r.pool, 6), period: r.period }, t.zh)} · {formatCkb(r.fresh + r.carry)} · {t.roster} {r.count}/{r.terms.maxBets}
+          {eventName({ pool: short(r.pool, 6), period: r.period }, t.zh)} · {formatCkb(r.fresh + r.carry)} ·{' '}
+          {t.roster} {r.count}/{r.terms.maxBets}
         </span>
         <a
           href={
@@ -287,7 +313,19 @@ function Round({ r, data, source, stale }: Selected & { stale: boolean }) {
             {!roster && expanded && <p role="status">{f.loadingPage}</p>}
             {roster?.value?.map((point, i) => (
               <code key={point}>
-                {i + 1}. {point}
+                {i + 1}.{' '}
+                <a
+                  href={
+                    'https://' +
+                    (source.profile?.mainnet ? '' : 'pudge.') +
+                    'explorer.nervos.org/transaction/' +
+                    point.split(':')[0]
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {point}
+                </a>
               </code>
             ))}
           </details>
@@ -299,8 +337,15 @@ function Round({ r, data, source, stale }: Selected & { stale: boolean }) {
           </details>
         </div>
         <aside className="live-stack">
+          <SubmittedBets
+            hashes={hashes}
+            roster={stale || roster?.failed ? undefined : roster?.value}
+            closed={r.phase !== 'open'}
+          />
           {canWrite(source.profile, stale || data.status !== 'ready' || data.bitcoin.status !== 'ready') &&
-            state === f.active && <RaceWallet key={roundId(r)} profile={source.profile} round={r} />}
+            state === f.active && (
+              <RaceWallet key={roundId(r)} profile={source.profile} round={r} sent={onSent} />
+            )}
           <section className="panel feed-panel">
             <h2>{t.funds}</h2>
             <strong>{finished ? f.outcome[r.outcome] : state}</strong>

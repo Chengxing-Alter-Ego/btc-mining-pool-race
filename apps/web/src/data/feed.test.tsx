@@ -291,7 +291,15 @@ describe.each(languages)('R-94: deployed testnet entry (%s)', (lang) => {
     vi.stubGlobal('location', { search: '?lang=' + lang + '&network=testnet3' })
     const source = connectNetwork('?network=testnet3')
     const profile = { ...source.profile!, manifest: { ...source.profile!.manifest, deployment: {} as never } }
-    const item = { ...round, count }
+    const item = {
+      ...round,
+      count,
+      terms: { ...round.terms, leadBlocks: 6 },
+      height: 840020,
+      openingRef: point,
+      mappingBytes: '0x51',
+      termsHash: hash('c'),
+    }
     const data = readSnapshot({ ...live, now, lobby: [item], rounds: { ...page, items: [item] } })
     return renderToStaticMarkup(
       <App
@@ -301,9 +309,9 @@ describe.each(languages)('R-94: deployed testnet entry (%s)', (lang) => {
   }
   it('offers a labelled ticket without a conflicting read-only message', () => {
     const html = view(1, 100)
-    expect(html).toContain('data-ckb="'+live.ckb.height+'"')
-    expect(html).toContain('data-btc="'+live.bitcoin.block.height+'"')
-    expect(view(1,100,true)).not.toContain('class="wind"')
+    expect(html).toContain('data-ckb="' + live.ckb.height + '"')
+    expect(html).toContain('data-btc="' + live.bitcoin.block.height + '"')
+    expect(view(1, 100, true)).not.toContain('class="wind"')
     expect(html).toContain('live-ticket')
     expect(html).toContain(t.feed.active)
     expect(html).not.toContain(t.readOnly)

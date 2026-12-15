@@ -60,6 +60,7 @@ export const zhCN: Copy = {
     oldSpv: '本期登记的 SPV 实例与当前配置不同。',
     frozen: '已封盘',
     pending: '已申请退款',
+    noWindow: 'BTC 承诺时间不足',
     active: '可下注',
     full: '名额已满',
     closing: '已停止接单',

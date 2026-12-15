@@ -5,7 +5,7 @@ import { stakeAmount } from '../wallet.ts'
 import type { SourceConfig } from '../data/networks.ts'
 import type { RoundSummary } from '../data/feed.ts'
 
-type Action = { round: RoundSummary } | { point: string } | { lookup: (hash: string) => void }
+type Action = { round: RoundSummary; sent: (hash: string) => void } | { point: string } | { lookup: (hash: string) => void }
 export function RaceWallet(props: Action & { profile: SourceConfig }) {
   const zh = useCopy().zh
   const [busy, wait] = useState(false),
@@ -29,12 +29,12 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
     try {
       const wallet = await import('../transactions.ts')
       if ('lookup' in props) props.lookup(await wallet.account(props.profile))
-      else
-        set(
-          'point' in props
-            ? await wallet.refund(props.profile, props.point)
-            : await wallet.place(props.profile, props.round, choice, stakeAmount(amount)),
-        )
+      else if ('point' in props) set(await wallet.refund(props.profile, props.point))
+      else {
+        const id = await wallet.place(props.profile, props.round, choice, stakeAmount(amount))
+        props.sent(id)
+        edit('')
+      }
     } catch (err) {
       set(
         err instanceof Error && err.message === 'UniSat required'

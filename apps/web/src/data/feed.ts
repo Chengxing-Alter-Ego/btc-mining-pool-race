@@ -105,6 +105,7 @@ function summary(value: unknown) {
     fee: completed ? amount(r.fee) : null,
     terms: {
       maxBets: number(terms.maxBets),
+      leadBlocks: terms.leadBlocks == null ? undefined : number(terms.leadBlocks),
       minStake: amount(terms.minStake),
       betDeadline: seconds(terms.betDeadline),
       sealDeadline: seconds(terms.sealDeadline),
