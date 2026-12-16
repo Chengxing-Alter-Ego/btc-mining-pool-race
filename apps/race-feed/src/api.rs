@@ -81,8 +81,9 @@ fn query(db: &Connection, cfg: &Network, s: &Health, path: &str, raw: &str) -> R
         let (pool, n) = period(&mut q)?;
         ensure!(q.is_empty(), "unexpected query");
         let at = cache::latest(db)?.context("not synchronized")?;
-        let v = cache::round_at(db, pool, n, at.height)?.context("unknown period")?;
+        let mut v = cache::round_at(db, pool, n, at.height)?.context("unknown period")?;
         if path == "/v1/round" {
+            v["event"] = json!(cache::event(db, pool, n)?);
             json!({"at":at,"round":v})
         } else {
             let height = u32::try_from(v["height"].as_u64().context("invalid target")?)?;
@@ -132,7 +133,7 @@ fn query(db: &Connection, cfg: &Network, s: &Health, path: &str, raw: &str) -> R
                     Some(d) => cache::lobby(db, &d.pools, cfg.confirmations)?,
                     None => Value::Null,
                 };
-                json!({"ckb":cache::latest(db)?,"bitcoin":s.bitcoin(),"rounds":rounds,"lobby":lobby,"account":null,
+                json!({"ckb":cache::latest(db)?,"bitcoin":s.bitcoin(),"rounds":rounds,"lobby":lobby,"plans":cache::plans(db)?,"account":null,
                     "network":cfg.network,"confirmations":cfg.confirmations,"genesis":cfg.ckb_genesis,"bitcoinGenesis":cfg.bitcoin_genesis,
                     "deployment":cfg.deployment,"now":now()})
             }

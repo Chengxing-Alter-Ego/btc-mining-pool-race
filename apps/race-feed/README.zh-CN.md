@@ -66,3 +66,16 @@ RACE_BENCH_DB="$PWD/build/size-run.sqlite" cargo test --release --locked --offli
 ```
 
 选择未占用的文件名。可选的磁盘测试生成最多 100 万笔合成下注，每笔有一条入池记录，每 2,000 笔记录一次同步进度。一个 lock 占全部下注的 10%。测量写入时间，分别对首页和接近最早一批记录的页面做 201 次热缓存查询，每页 20 笔，包含 JSON 序列化。结果不包含节点下载、完整期次和名单历史、HTTP 延迟、并发请求及浏览器渲染。可据此估算本机索引开销。实际部署的容量上限仍需单独验证。
+
+## 场次登记
+
+在同一部署的索引数据库登记预告。下例使用主办方本地变量。HTTP 接口保持只读。取消命令只撤回尚未开局的预告。
+
+```sh
+race-feed plan "$PROFILE" "$CACHE" "$POOL_ID" "$PERIOD" "$OPENS_UNIX" "$TARGET_HEIGHT"
+race-feed cancel-plan "$PROFILE" "$CACHE" "$POOL_ID" "$PERIOD"
+```
+
+`/v1/snapshot` 的 `plans` 给出计划开局的 UNIX 秒数 `opens`、目标高度 `height`、池 ID、期号和场次号 `event`。同一池和期号按相同参数重试时返回原号，取消后保留该号。出现链上开局后，以链上条款为准。场次号同时出现在 `lobby`、`rounds` 和 `/v1/round`。按池 ID、期号和开局输出核对实际资金。
+
+首次升级按开局区块高度和原记录顺序给已有期次补号。重组保留编号并在 `opening_log` 标记失效输出，替代开局沿用原号。使用 SQLite 在线备份保存数据库和场次登记。仅靠链上重扫无法恢复撤回的计划或原始登记顺序。保持监听池顺序不变才能沿用前端字母。

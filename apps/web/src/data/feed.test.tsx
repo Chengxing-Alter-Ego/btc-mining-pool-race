@@ -109,16 +109,30 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     expect(view).not.toContain(t.feed.lookup)
     expect(html({ ...live, lobby: [], rounds: { ...page, items: [] } })).toContain(t.feed.empty)
   })
-  it('R-94: groups periods by outcome and names a pool by its watch position', () => {
-    const past = { ...round, phase: 'ready', outcome: 'refund', fee: '0', settlement: hash('8'), period: '1' }
-    const snapshot = { ...live, deployment: { pools: [hash('9'), pool] }, rounds: { ...page, items: [past, round] } }
+  it('R-94: shares the race schedule and preserves display IDs beyond JS period precision', () => {
+    const past = { ...round, phase: 'ready', outcome: 'refund', fee: '0', settlement: hash('8'), period: '1', event: 12 }
+    const current = { ...round, event: 17 }
+    const plan = { event: 18, pool: hash('9'), period: '1', opens: 2500, height: 101 }
+    const snapshot = { ...live, deployment: { pools: [hash('9'), pool] }, lobby: [current], plans: [plan], rounds: { ...page, items: [past, current] } }
     const view = html(snapshot)
-    expect(view).toContain(t.feed.pools)
-    expect(view).toContain(t.feed.history)
-    expect(view).toContain('>B</span>')
-    expect(view.indexOf('data-id="' + pool + ':' + period + '"')).toBeLessThan(view.indexOf('past-periods'))
-    expect(view.indexOf('data-id="' + pool + ':1"')).toBeGreaterThan(view.indexOf('past-periods'))
+    for (const key of [t.all,t.live,t.future,t.past,t.search,t.prev,t.next,'#12','#17','#18','>B</span>'])
+      expect(view).toContain(key)
+    expect(view.indexOf('data-id="' + pool + ':' + period + '"')).toBeLessThan(view.indexOf('data-id="' + pool + ':1"'))
+    expect(view).not.toContain('past-periods')
     expect(() => readSnapshot({ ...live, deployment: { pools: [pool, pool] } })).toThrow()
+    for(const patch of [{event:0},{event:12},{period:'0'},{pool},{height:-1}]){
+      expect(() => readSnapshot({...snapshot,plans:[{...plan,...patch}]})).toThrow()
+    }
+    expect(() => readSnapshot({...snapshot,lobby:[{...current,event:13}]})).toThrow()
+  })
+  it('R-94: a plan without an opening cannot show a ticket or confirmed pot', () => {
+    const plan = { event: 9, pool, period: '1', opens: 2500, height: 101 }
+    const view = html({...live, lobby:[], rounds:{...page,items:[]}, plans:[plan]})
+    expect(view).toContain('#9')
+    expect(view).toContain(t.starts)
+    expect(view).not.toContain('live-ticket')
+    expect(view).not.toContain(t.feed.active)
+    expect(view).toContain('class="wind"')
   })
   it('R-96: separates the scheduled cutoff, CKB seal and confirmed refund request', () => {
     const pending = { ...round, phase: 'refundPending', sealedAt: 2300, requestAt: 11000 }

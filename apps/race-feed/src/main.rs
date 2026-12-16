@@ -20,9 +20,11 @@ mod tests;
 fn main() -> Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let check = args.len() == 2 && args[0] == "check-config";
+    let plan = args.len() == 7 && args[0] == "plan";
+    let cancel = args.len() == 5 && args[0] == "cancel-plan";
     ensure!(
-        check || (3..=4).contains(&args.len()) && matches!(args[0].as_str(), "once" | "serve"),
-        "race-feed check-config PROFILE.json | once|serve PROFILE.json CACHE.sqlite [PORT]"
+        check || plan || cancel || (3..=4).contains(&args.len()) && matches!(args[0].as_str(), "once" | "serve"),
+        "race-feed check-config PROFILE.json | once|serve PROFILE.json CACHE.sqlite [PORT] | plan PROFILE.json CACHE.sqlite POOL PERIOD OPENS_UNIX TARGET | cancel-plan PROFILE.json CACHE.sqlite POOL PERIOD"
     );
     let cfg = config::load(args[1].as_ref())?;
     let fingerprint = cfg.fingerprint()?;
@@ -38,6 +40,34 @@ fn main() -> Result<()> {
     }
     let mut db = cache::open(&args[2])?;
     cache::bind(&db, &fingerprint)?;
+    if plan || cancel {
+        let pool = chain::check_id(&args[3])?;
+        let period = args[4].parse::<u64>()?;
+        ensure!(
+            period > 0 && period.to_string() == args[4],
+            "invalid period"
+        );
+        ensure!(
+            cfg.deployment
+                .as_ref()
+                .context("deployment required")?
+                .pools
+                .iter()
+                .any(|p| p == pool),
+            "unwatched pool"
+        );
+        let event = if plan {
+            cache::plan(&db, pool, &args[4], args[5].parse()?, args[6].parse()?)?
+        } else {
+            cache::cancel(&db, pool, &args[4])?;
+            cache::event(&db, pool, &args[4])?
+        };
+        println!(
+            "{}",
+            json!({"event":event,"pool":pool,"period":period.to_string()})
+        );
+        return Ok(());
+    }
     if args[0] == "once" {
         let mut s = api::Health::synced(
             chain::sync(&mut db, &chain::Node(&cfg.ckb_rpc), &cfg).context("CKB checkpoint")?,

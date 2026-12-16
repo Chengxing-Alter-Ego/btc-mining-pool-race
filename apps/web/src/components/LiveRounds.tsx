@@ -13,6 +13,7 @@ import {
   roundId,
   roundQuery,
   type BetScope,
+  type Plan,
   type RoundSummary,
   type Snapshot,
 } from '../data/feed.ts'
@@ -29,8 +30,9 @@ import {
 import { poolCode, splitPeriods } from '../lib/poolLabels.ts'
 import { short } from '../lib/market.ts'
 import { eventName, time } from '../lib/names.ts'
-import { RaceWind } from './Motion.tsx'
-import { Icon } from './ui.tsx'
+import { ClockDigits, RaceWind } from './Motion.tsx'
+import { ScheduleStrip, type Card, type Filter } from './ScheduleStrip.tsx'
+import { Icon, Modal } from './ui.tsx'
 
 type Props = { source: TestnetSource; data: Snapshot }
 type Selected = Props & { r: RoundSummary }
@@ -87,18 +89,18 @@ function Pager({
   )
 }
 
-function label(r: RoundSummary, data: Snapshot, f: ReturnType<typeof useCopy>['feed'], enabled: boolean) {
+function label(r: RoundSummary, data: Snapshot, f: ReturnType<typeof useCopy>['feed'], enabled: boolean, now: number) {
   if (r.phase === 'sealed') return f.frozen
   if (r.phase === 'refundPending') return f.pending
   if (r.phase !== 'open') return f.outcome[r.outcome]
-  if (data.now >= r.terms.sealDeadline) return f.eligible
-  if (data.now >= r.terms.betDeadline) return f.checking
+  if (now >= r.terms.sealDeadline) return f.eligible
+  if (now >= r.terms.betDeadline) return f.checking
   if (!r.openingConfirmed) return f.awaiting
   if (r.count >= r.terms.maxBets) return f.full
-  if (data.now + 60 >= r.terms.betDeadline) return f.closing
+  if (now + 60 >= r.terms.betDeadline) return f.closing
   if (!enabled || !r.terms.currentSpv || !r.openingRef || !r.mappingBytes || !r.termsHash)
     return f.unavailable
-  if (!entryFits(r.height, data.bitcoin.height, r.terms.leadBlocks, data.now, r.terms.sealDeadline))
+  if (!entryFits(r.height, data.bitcoin.height, r.terms.leadBlocks, now, r.terms.sealDeadline))
     return f.noWindow
   return f.active
 }
@@ -124,91 +126,99 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
   for (const r of data.lobby ?? []) rounds.set(roundId(r), r)
   for (const r of page?.items ?? []) rounds.set(roundId(r), r)
   const delayed = older?.failed || older?.value?.status === 'stale'
-  const status = (item: RoundSummary) => label(item, data, f, enabled && !delayed)
-  const list = [...rounds.values()].sort(
-    (a, b) => Number(status(b) === f.active) - Number(status(a) === f.active),
-  )
-  const { current, past } = splitPeriods(list)
-  const r =
-    rounds.get(selected) ??
-    list.find(
-      (item) => item.pool === requested && (!params.get('period') || params.get('period') === item.period),
-    ) ??
-    current[0] ??
-    past[0]
-  const cards = (items: RoundSummary[]) => (
-    <div className="strip">
-      {items.map((item) => (
-        <button
-          key={roundId(item)}
-          className="room"
-          title={item.pool}
-          data-id={roundId(item)}
-          data-open={status(item) === f.active}
-          aria-pressed={item === r}
-          onClick={() => {
-            select(roundId(item))
-            const url = new URL(window.location.href)
-            url.searchParams.set('pool', item.pool)
-            url.searchParams.set('period', item.period)
-            window.history.replaceState(null, '', url)
-          }}
-        >
-          <span className="status">
-            <i />
-            {status(item)}
-          </span>
-          <b className="pool-title">
-            <span className="pool-letter">{poolCode(item.pool, data.pools)}</span>
-            {t.zh ? `池 · 第 ${item.period} 期` : `· Period ${item.period}`}
-          </b>
-          <small>
-            {formatCkb(item.carry + item.fresh)} · {item.count}/{item.terms.maxBets}
-          </small>
-        </button>
-      ))}
-    </div>
-  )
+  const [filter, setFilter] = useState<Filter>('all')
+  const [clock, tick] = useState({ at: data.now, elapsed: 0 })
+  useEffect(() => {
+    const start = performance.now()
+    const timer = setInterval(() => {
+      tick({ at: data.now, elapsed: Math.floor((performance.now() - start) / 1000) })
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [data.now])
+  const now = data.now + (clock.at === data.now ? clock.elapsed : 0)
+  const status = (item: RoundSummary) => label(item, data, f, enabled && !delayed, now)
+  const { current, past } = splitPeriods([...rounds.values()])
+  current.sort((a, b) => Number(status(b) === f.active) - Number(status(a) === f.active))
+  const items: (RoundSummary | Plan)[] = [...current, ...data.plans, ...past]
+  const cards: Card[] = items.map((item) => {
+    const planned = 'opens' in item
+    const pool = poolCode(item.pool, data.pools)
+    const name = eventName({ pool, period: item.period }, t.zh)
+    const bucket = planned ? 'future' : item.outcome === 'waiting' ? 'live' : 'past'
+    const open = !planned && status(item) === f.active
+    return {
+      key: roundId(item),
+      event: item.event,
+      bucket, name, open,
+      stage: planned ? 'planned' : open ? 'betting_open' : bucket === 'past' ? 'settled' : 'watch',
+      label: planned ? t.stage.planned : status(item),
+      title: (
+        <span className="pool-title">
+          <span className="pool-letter">{pool}</span>
+          {t.zh ? `池 · 第 ${item.period} 期` : `· Period ${item.period}`}
+        </span>
+      ),
+      search: pool + item.period + ' ' + roundId(item),
+      amount: planned ? time(item.opens, t.zh, false) + ' UTC' : formatCkb(item.carry + item.fresh),
+    }
+  })
+  const visible = items.filter((_,i) => filter === 'all' || cards[i].bucket === filter)
+  const chosen = visible.find((item) => roundId(item) === selected)
+    ?? visible.find((item) => item.pool === requested && (!params.get('period') || params.get('period') === item.period))
+    ?? visible[0]
+  const r = chosen && 'phase' in chosen ? chosen : undefined
+  const pick = (key: string) => {
+    const item = items.find((x) => roundId(x) === key)
+    if (!item) return
+    select(key)
+    const url = new URL(window.location.href)
+    url.searchParams.set('pool', item.pool)
+    url.searchParams.set('period', item.period)
+    window.history.replaceState(null, '', url)
+  }
+  const empty = filter === 'future' ? (t.zh ? '暂无已登记的开局计划' : 'No scheduled openings')
+    : filter === 'live' ? f.noCurrent : f.noResults
   return (
     <>
-      <section className="schedule" aria-label={f.pools}>
-        <div className="flex spaced">
-          <h2>{f.pools}</h2>
-          <span className="pool-count">
-            {f.active} · {current.filter((item) => status(item) === f.active).length}
-          </span>
-        </div>
-        {current.length ? cards(current) : <p className="pool-empty">{f.noCurrent}</p>}
-        <details
-          className="past-periods"
-          open={!current.length || r?.outcome !== 'waiting' || !!cursor}
-        >
-          <summary>{f.history}</summary>
+      <ScheduleStrip
+        items={cards}
+        selected={chosen && roundId(chosen)}
+        filter={filter}
+        setFilter={(next) => {
+          setFilter(next)
+          if (next !== 'all' && chosen && cards.find((x) => x.key === roundId(chosen))?.bucket !== next) {
+            const first = cards.find((x) => x.bucket === next)
+            if (first) pick(first.key)
+          }
+        }}
+        pick={pick}
+        empty={empty}
+      >
+        {(filter === 'past' || filter === 'all') && (
           <Pager
             cursor={cursor}
             next={page?.nextCursor ?? null}
             restarted={older?.value?.restarted}
             go={go}
           />
-          {delayed && (
-            <p className="warning" role="status">
-              {f.failed}
-            </p>
-          )}
-          {cursor && !older && <p role="status">{f.loadingPage}</p>}
-          {cursor && page && (
-            <small>
-              {f.snapshot} #{formatInt(page.at.height)}
-            </small>
-          )}
-          {past.length ? cards(past) : <p className="pool-empty">{f.noResults}</p>}
-        </details>
-      </section>
-      {r && <Track r={r} data={data} stale={stale || !!delayed} state={status(r)} />}
+        )}
+        {delayed && <p className="warning" role="status">{f.failed}</p>}
+        {cursor && !older && <p role="status">{f.loadingPage}</p>}
+        {cursor && page && <small>{f.snapshot} #{formatInt(page.at.height)}</small>}
+      </ScheduleStrip>
+      {chosen && (
+        <Track
+          item={chosen} data={data} stale={stale || !!delayed} now={now}
+          state={r ? status(r) : t.stage.planned}
+          nearby={items.filter((x) => x.pool === chosen.pool)}
+          jump={(key) => { setFilter('all'); pick(key) }}
+        />
+      )}
       {r && (
         <Round
           key={roundId(r)}
           {...{ r, source, data }}
+          state={status(r)}
           stale={stale || !!delayed}
           hashes={sent[roundId(r)] ?? []}
           onSent={(id) => record((prev) => ({ ...prev, [roundId(r)]: [id, ...(prev[roundId(r)] ?? [])] }))}
@@ -218,57 +228,108 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
   )
 }
 
-function Track({ r, data, stale, state }: Pick<Selected, 'r' | 'data'> & { stale: boolean; state: string }) {
+function Track({ item, data, stale, state, now, nearby, jump }: {
+  item: RoundSummary | Plan
+  data: Snapshot
+  stale: boolean
+  state: string
+  now: number
+  nearby: (RoundSummary | Plan)[]
+  jump: (key: string) => void
+}) {
   const t = useCopy(), f = t.feed
-  const finished = r.outcome !== 'waiting'
+  const [details, show] = useState(false)
+  const pool = poolCode(item.pool, data.pools)
+  const name = eventName({ pool, period: item.period }, t.zh)
+  const title = (item.event ? '#' + item.event + ' / ' : '') + name
+  const link = (delta: number) => {
+    const target = nearby.find((x) => BigInt(x.period) === BigInt(item.period) + BigInt(delta))
+    if (!target) return null
+    return (
+      <button className="feed-action" onClick={() => { show(false); jump(roundId(target)) }}>
+        {delta < 0 ? (t.zh ? '上一期' : 'Previous') : (t.zh ? '下一期' : 'Next')}
+        {target.event && ' #' + target.event} · {eventName({pool,period:target.period},t.zh)}
+      </button>
+    )
+  }
+  const r = 'phase' in item ? item : undefined
+  const active = state === f.active
   return (
-  <section
-    className="hero"
-    data-round={roundId(r)}
-    data-open={state === f.active}
-    data-stale={stale}
-    aria-label={t.total}
-  >
-    <div className="art" />
-    <RaceWind
-      ckb={!stale && data.status === 'ready' ? data.ckb.height : undefined}
-      btc={!stale && data.bitcoin.status === 'ready' ? data.bitcoin.height : undefined}
-    />
-    <div className="speed" />
-    <div className="hero-content">
-      <div className="eyebrow">
-        <span className="status">
-          <i />
-          {state}
-        </span>
-        <span>{eventName({ pool: poolCode(r.pool, data.pools), period: r.period }, t.zh)}</span>
-      </div>
-      <h1>{finished ? f.pastPot : t.total}</h1>
-      <div className="jackpot">
-        <span>{ckbValue(r.fresh + r.carry)}</span>
-        <em>CKB</em>
-      </div>
-      <div className="split">
-        {t.carried} <b>{formatCkb(r.carry)}</b>
-        <i>+</i>
-        {t.fresh} <b>{formatCkb(r.fresh)}</b>
-      </div>
-      <div className="meta">
-        <span>
-          <Icon name="block" size={16} />
-          {t.target} <b>#{formatInt(r.height)}</b>
-        </span>
-        <span>
-          {t.roster}{' '}
-          <b>
-            {r.count} / {r.terms.maxBets}
-          </b>
-        </span>
-      </div>
-    </div>
-  </section>
+    <>
+      <section
+        className="hero"
+        data-round={roundId(item)}
+        data-open={active}
+        data-stale={stale}
+        aria-label={t.total}
+      >
+        <div className="art" />
+        <RaceWind
+          ckb={!stale && data.status === 'ready' ? data.ckb.height : undefined}
+          btc={!stale && data.bitcoin.status === 'ready' ? data.bitcoin.height : undefined}
+        />
+        <div className="speed" />
+        <div className="hero-content">
+          <div className="eyebrow">
+            <span className="status"><i />{state}</span>
+            <button onClick={() => show(true)}>{title} <Icon name="right" size={14} /></button>
+          </div>
+          <h1>{!r ? t.starts : r.outcome !== 'waiting' ? f.pastPot : t.total}</h1>
+          {'opens' in item ? (
+            <>
+              <div className="jackpot date"><span>{time(item.opens, t.zh)} UTC</span></div>
+              <div className="split">{t.zh ? '仅为预告，等待开局交易确认' : 'Planned start. Entry requires a confirmed opening.'}</div>
+            </>
+          ) : (
+            <>
+              <div className="jackpot">
+                <span>{ckbValue(item.fresh + item.carry)}</span><em>CKB</em>
+              </div>
+              <div className="split">
+                {t.carried} <b>{formatCkb(item.carry)}</b><i>+</i>
+                {t.fresh} <b>{formatCkb(item.fresh)}</b>
+              </div>
+            </>
+          )}
+          <div className="meta">
+            {active && r && (
+              <span className="countdown">
+                <Icon name="clock" size={16} />{t.zh ? '可提交时间' : 'Submit within'}
+                <ClockDigits seconds={r.terms.betDeadline - now - 60} />
+              </span>
+            )}
+            <span><Icon name="block" size={16} />{t.target} <b>#{formatInt(item.height)}</b></span>
+            {r && (
+              <span>{active ? (t.zh ? '剩余名额' : 'Seats left') : t.roster}{' '}
+                <b>{active ? Math.max(0, r.terms.maxBets - r.count) : r.count} / {r.terms.maxBets}</b>
+              </span>
+            )}
+          </div>
+        </div>
+      </section>
+      {details && (
+        <Modal title={title} close={() => show(false)}>
+          <div className="event-info">
+            <p>{state} · {t.target} #{formatInt(item.height)}</p>
+            <b>{t.zh ? '链上奖池 ID' : 'On-chain pool ID'}</b><code>{item.pool}</code>
+            {r && (
+              <>
+                <p>{t.carried} {formatCkb(r.carry)} · {t.fresh} {formatCkb(r.fresh)}</p>
+                <p>{t.roster} {r.count} / {r.terms.maxBets}</p>
+                <p>{t.deadline} {time(r.terms.betDeadline, t.zh)} UTC</p>
+                {active && <p>{t.zh ? '页面提前 60 秒停止提交，给交易确认留出时间。' : 'Submission closes 60 seconds early to allow for confirmation.'}</p>}
+                {r.openingRef && <><b>{t.zh ? '开局输出' : 'Opening output'}</b><code>{r.openingRef}</code></>}
+                <b>{f.opening}</b><code>{r.roundRef}</code>
+              </>
+            )}
+            {link(-1)}{link(1)}
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }
+
 
 function Round({
   r,
@@ -276,10 +337,12 @@ function Round({
   source,
   stale,
   hashes,
+  state,
   onSent,
 }: Selected & {
   stale: boolean
   hashes: string[]
+  state: string
   onSent: (id: string) => void
 }) {
   const t = useCopy(),
@@ -289,11 +352,6 @@ function Round({
   const roster = useRead(expanded || hashes.length ? r.roundRef : null, data, async (signal) =>
     readRoster(await source.get('round?' + roundQuery(r), signal), r),
   )
-  const enabled = canWrite(
-    source.profile,
-    stale || data.status !== 'ready' || data.bitcoin.status !== 'ready',
-  )
-  const state = label(r, data, f, enabled)
   const finished = r.outcome !== 'waiting'
   return (
     <>

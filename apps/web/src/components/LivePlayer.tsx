@@ -26,7 +26,7 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
     enterPlayground(language, lookup ? 'bets' : 'arena', Number(params.get('race'))) +
     (source.profile && source.profile.key !== 'testnet' ? '&network=' + source.profile.key : '')
   const stale = status === 'stale'
-  const hasRounds = !!(data?.lobby?.length || data?.rounds?.items.length)
+  const hasRounds = !!(data?.lobby?.length || data?.rounds?.items.length || data?.plans?.length)
   const title = !data
     ? status === 'syncing'
       ? f.syncing

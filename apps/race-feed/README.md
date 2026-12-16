@@ -66,3 +66,16 @@ RACE_BENCH_DB="$PWD/build/size-run.sqlite" cargo test --release --locked --offli
 ```
 
 Choose an unused filename. The optional disk test creates up to one million synthetic Bets, one inclusion record each, and a checkpoint every 2,000 records. One lock owns 10% of the Bets. It measures inserts and 201 warm reads of the newest and a deep 20-item page, including JSON serialization. It excludes node downloads, full period and roster history, HTTP latency, simultaneous readers and browser rendering. These results help size a local index. Deployment capacity requires separate measurements.
+
+## Event registration
+
+Register announcements in the deployment database. The examples use local operator variables. HTTP remains read-only. Cancellation only withdraws an announcement that has no observed opening.
+
+```sh
+race-feed plan "$PROFILE" "$CACHE" "$POOL_ID" "$PERIOD" "$OPENS_UNIX" "$TARGET_HEIGHT"
+race-feed cancel-plan "$PROFILE" "$CACHE" "$POOL_ID" "$PERIOD"
+```
+
+The `plans` array on `/v1/snapshot` contains scheduled start seconds (`opens`), target height (`height`), pool ID, period and `event`. Retrying the same terms returns the same number. Cancellation reserves it. The observed opening supersedes the plan. The same number appears in `lobby`, `rounds` and `/v1/round`. Check funds against the pool ID, period and opening outpoint.
+
+First upgrade assigns existing periods in opening height and insertion order. Rewinds mark orphaned entries in `opening_log` and retain the number for replacement openings. Keep a SQLite online backup of the database. Replaying the chain alone cannot restore withdrawn announcements or the original reservation order. Preserve watch order to retain pool letters.

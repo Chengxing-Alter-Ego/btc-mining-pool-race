@@ -59,6 +59,19 @@ export type RoundKey = { pool: string; period: string }
 export const roundId = (r: RoundKey) => r.pool + ':' + r.period
 export const roundQuery = (r: RoundKey) => 'pool=' + r.pool + '&period=' + r.period
 
+function eventNumber(value: unknown) {
+  const event = number(value)
+  check(event > 0)
+  return event
+}
+function plan(value: unknown) {
+  const v = record(value)
+  const period = decimal(v.period), height = number(v.height), opens = seconds(v.opens)
+  check(period !== '0' && height > 0 && height <= 0xffffffff && opens > 0)
+  return { event: eventNumber(v.event), pool: hash(v.pool), period, height, opens }
+}
+export type Plan = ReturnType<typeof plan>
+
 function summary(value: unknown) {
   const r = record(value),
     terms = record(r.terms)
@@ -83,6 +96,7 @@ function summary(value: unknown) {
   check(period !== '0')
   return {
     pool: hash(r.pool),
+    event: r.event === undefined ? undefined : eventNumber(r.event),
     period,
     phase,
     outcome,
@@ -150,6 +164,20 @@ export function readSnapshot(value: unknown) {
   const lobby = v.lobby === null ? null : list(v.lobby).map(summary)
   const rounds = v.rounds === null ? null : page(v.rounds, summary)
   const pools = v.deployment === null ? [] : list(record(v.deployment).pools).map(hash)
+  const plans = v.plans === undefined ? [] : list(v.plans).map(plan)
+  const reserved = new Map<string, number | undefined>()
+  const numbers = new Map<number, string>()
+  for (const item of [...(lobby ?? []), ...(rounds?.items ?? []), ...plans]) {
+    const key = roundId(item)
+    check(pools.includes(item.pool))
+    if ('opens' in item) check(!reserved.has(key))
+    if (reserved.has(key)) check(reserved.get(key) === item.event)
+    if (item.event !== undefined) {
+      check(!numbers.has(item.event) || numbers.get(item.event) === key)
+      numbers.set(item.event, key)
+    }
+    reserved.set(key, item.event)
+  }
   if (v.deployment === null) check(status !== 'ready' && lobby === null && rounds === null)
   else {
     check(
@@ -160,7 +188,6 @@ export function readSnapshot(value: unknown) {
         rounds.at.height === ckb.height,
     )
     check(new Set(pools).size === pools.length)
-    check([...lobby, ...rounds.items].every((r) => pools.includes(r.pool)))
   }
   return {
     status,
@@ -172,6 +199,7 @@ export function readSnapshot(value: unknown) {
     now: seconds(v.now),
     confirmations: number(v.confirmations),
     pools,
+    plans,
     lobby,
     rounds,
   }
