@@ -143,7 +143,7 @@ function ChainStatus({ data }: { data: Snapshot }) {
     <>
       <span>
         <Icon name="layers" size={16} />
-        CKB <b>#{formatInt(data.ckb.height)}</b>
+        CKB {data.network === 'Mainnet' ? 'Mainnet' : 'Testnet'} <b>#{formatInt(data.ckb.height)}</b>
       </span>
       <span>
         <Icon name="block" size={16} />
@@ -154,7 +154,7 @@ function ChainStatus({ data }: { data: Snapshot }) {
         <span className="status">{btc.status === 'stale' ? t.feed.btcStale : t.feed.btcMissing}</span>
       )}
       <small>
-        CKB {t.observed} · {time(data.checkedAt, t.zh)} UTC
+        <time dateTime={new Date(data.checkedAt * 1000).toISOString()} title={new Date(data.checkedAt * 1000).toUTCString()}>CKB {t.observed} · {time(data.checkedAt, t.zh)}</time>
       </small>
     </>
   )

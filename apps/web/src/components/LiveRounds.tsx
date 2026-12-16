@@ -159,7 +159,7 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
         </span>
       ),
       search: pool + item.period + ' ' + roundId(item),
-      amount: planned ? time(item.opens, t.zh, false) + ' UTC' : formatCkb(item.carry + item.fresh),
+      amount: planned ? time(item.opens, t.zh, false) : formatCkb(item.carry + item.fresh),
     }
   })
   const visible = items.filter((_,i) => filter === 'all' || cards[i].bucket === filter)
@@ -278,7 +278,7 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
           <h1>{!r ? t.starts : r.outcome !== 'waiting' ? f.pastPot : t.total}</h1>
           {'opens' in item ? (
             <>
-              <div className="jackpot date"><span>{time(item.opens, t.zh)} UTC</span></div>
+              <div className="jackpot date"><span>{time(item.opens, t.zh)}</span></div>
               <div className="split">{t.zh ? '仅为预告，等待开局交易确认' : 'Planned start. Entry requires a confirmed opening.'}</div>
             </>
           ) : (
@@ -317,7 +317,7 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
               <>
                 <p>{t.carried} {formatCkb(r.carry)} · {t.fresh} {formatCkb(r.fresh)}</p>
                 <p>{t.roster} {r.count} / {r.terms.maxBets}</p>
-                <p>{t.deadline} {time(r.terms.betDeadline, t.zh)} UTC</p>
+                <p>{t.deadline} <time dateTime={new Date(r.terms.betDeadline * 1000).toISOString()} title={new Date(r.terms.betDeadline * 1000).toUTCString()}>{time(r.terms.betDeadline, t.zh)}</time></p>
                 {active && <p>{t.zh ? '页面提前 60 秒停止提交，给交易确认留出时间。' : 'Submission closes 60 seconds early to allow for confirmation.'}</p>}
                 {r.openingRef && <><b>{t.zh ? '开局输出' : 'Opening output'}</b><code>{r.openingRef}</code></>}
                 <b>{f.opening}</b><code>{r.roundRef}</code>
@@ -440,8 +440,7 @@ function Round({
             <strong>{finished ? f.outcome[r.outcome] : state}</strong>
             {!finished && r.phase === 'open' && (
               <p>
-                {t.roster} · {r.count} / {r.terms.maxBets} · {t.deadline} {time(r.terms.betDeadline, t.zh)}{' '}
-                UTC
+                {t.roster} · {r.count} / {r.terms.maxBets} · {t.deadline} <time dateTime={new Date(r.terms.betDeadline * 1000).toISOString()} title={new Date(r.terms.betDeadline * 1000).toUTCString()}>{time(r.terms.betDeadline, t.zh)}</time>
               </p>
             )}
             {r.fee !== null && (
@@ -466,23 +465,23 @@ function Round({
               {f.confirms} · {r.openingConfirmations} / {data.confirmations}
             </p>
             <p>
-              {t.deadline} · {time(r.terms.betDeadline, t.zh)} UTC
+              {t.deadline} · <time dateTime={new Date(r.terms.betDeadline * 1000).toISOString()} title={new Date(r.terms.betDeadline * 1000).toUTCString()}>{time(r.terms.betDeadline, t.zh)}</time>
             </p>
             <p>
-              {f.seal} · {time(r.terms.sealDeadline, t.zh)} UTC
+              {f.seal} · {time(r.terms.sealDeadline, t.zh)}
             </p>
             <p>
-              {t.resultAt} · {time(r.terms.resultDeadline, t.zh)} UTC
+              {t.resultAt} · {time(r.terms.resultDeadline, t.zh)}
             </p>
             {r.sealedAt !== null && (
               <p>
-                {t.sealTx} · {time(r.sealedAt, t.zh)} UTC
+                {t.sealTx} · {time(r.sealedAt, t.zh)}
               </p>
             )}
             {r.requestAt !== null && (
               <>
                 <p>
-                  {t.confirmedAt} · {time(r.requestAt, t.zh)} UTC
+                  {t.confirmedAt} · {time(r.requestAt, t.zh)}
                 </p>
                 <p>
                   {f.wait} · {timeFormats(t.zh ? 'zh-CN' : 'en').duration(r.terms.refundWait)}
@@ -675,7 +674,7 @@ function BetList({ data, source, scope, stale }: Props & { scope: BetScope; stal
           )}
           {['locked', 'queued', 'excluded', 'returnable'].includes(b.state) && (
             <small>
-              {f.refundAfter} · {time(b.refundAfter, t.zh)} UTC
+              {f.refundAfter} · {time(b.refundAfter, t.zh)}
             </small>
           )}
         </article>

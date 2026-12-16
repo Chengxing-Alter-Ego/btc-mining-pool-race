@@ -352,9 +352,9 @@ export function BetForm({
               <Rule r={t.payRule} />
             </p>
           </details>
-          <Line label={t.deadline}>{time(r.opens + 3600, t.zh)} UTC</Line>
-          <Line label={t.sealAt}>{time(r.opens + 5400, t.zh)} UTC</Line>
-          <Line label={t.resultAt}>{time(r.opens + 59400, t.zh)} UTC</Line>
+          <Line label={t.deadline}>{time(r.opens + 3600, t.zh)}</Line>
+          <Line label={t.sealAt}>{time(r.opens + 5400, t.zh)}</Line>
+          <Line label={t.resultAt}>{time(r.opens + 59400, t.zh)}</Line>
           <p className="hint">
             <Rule r={t.carryRule} />
           </p>

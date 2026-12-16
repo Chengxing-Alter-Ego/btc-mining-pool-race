@@ -240,7 +240,7 @@ function Player() {
           <footer>
             <span>
               {demo && <>{t.sampleTime} · </>}
-              {network} · {time(r.now, t.zh)} UTC
+              {network} · {time(r.now, t.zh)}
             </span>
             {samplePlayback && (
               <button onClick={showPlayer}>

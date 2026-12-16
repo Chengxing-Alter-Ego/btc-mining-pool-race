@@ -1,3 +1,4 @@
+import { time } from '../lib/names.ts'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
@@ -158,7 +159,7 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
   it('R-96: separates the scheduled cutoff, CKB seal and confirmed refund request', () => {
     const pending = { ...round, phase: 'refundPending', sealedAt: 2300, requestAt: 11000 }
     const view = html({ ...live, lobby: [pending], rounds: { ...page, items: [pending] } })
-    for (const key of [t.feed.pending, t.sealTx, t.resultAt, t.confirmedAt, '00:38:20', '03:03:20'])
+    for (const key of [t.feed.pending, t.sealTx, t.resultAt, t.confirmedAt, time(2300, t.zh), time(11000, t.zh)])
       expect(view).toContain(key)
     expect(view).not.toContain(t.feed.outcome.refund)
   })

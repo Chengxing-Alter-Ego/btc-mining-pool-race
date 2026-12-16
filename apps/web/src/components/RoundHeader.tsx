@@ -90,7 +90,7 @@ export function RoundHeader({
         <h1>{planned ? t.starts : t.total}</h1>
         <div className={'jackpot' + (planned ? ' date' : '')}>
           <span key={planned ? 'planned' : pot(r)}>{planned ? time(r.opens, t.zh) : num(pot(r))}</span>
-          <em>{planned ? 'UTC' : 'CKB'}</em>
+          {!planned && <em>CKB</em>}
         </div>
         {!planned && (
           <button className="split" onClick={details}>
