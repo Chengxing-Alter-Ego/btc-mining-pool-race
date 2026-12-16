@@ -51,7 +51,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | [Network configuration](docs/deployment.md) | Bitcoin Testnet3 and Testnet4 share CKB testnet. Each has its own manifest, feed profile and index. All three profiles, including mainnet, support offline checks. The [Testnet3 v4 runbook](docs/testnet3-runbook.md) includes a verified code cell and seven-pool profile. |
 | Operator and observers | [SQLite feed](apps/race-feed/README.md), policy-driven pool checks and an [independent omission report](tools/omission-report/README.md). |
 | [Blockrace](apps/web/README.md) | Testnet3, Testnet4, read-only mainnet and isolated Playground. UniSat transactions require a configured testnet. |
-| Schedule | Practice and live races share filters, search and navigation. The feed stores event numbers. Pool letters follow watch order. Receipts retain the on-chain pool ID and period. |
+| Schedule | Practice and live races share filters, search and navigation. The feed stores event numbers. Pool letters follow watch order. Receipts retain the on-chain pool ID and period. Live events stay together in a responsive six-column grid. Other events are paged. |
 | Bet receipts | Follow submissions into the roster by pool, period and Bet output. The ticket checks the Bitcoin commitment window before prompting the wallet. |
 | Track | The gallop continues across periods and results. Only fresh CKB and Bitcoin heights trigger pulses. It can be paused, respects reduced motion and never forecasts the result. |
 | Live tickets | Show available rounds first, distinguish full and closed rosters, share a pool and period link and check the stake before opening UniSat. |

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useCopy } from '../copy/index.ts'
 import { Icon, Modal } from './ui.tsx'
 
@@ -30,35 +30,19 @@ export function ScheduleStrip({
   const t = useCopy()
   const [search, setSearch] = useState(false)
   const [query, update] = useState('')
-  const strip = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null)
-  const visible = filter === 'all' ? items : items.filter((x) => x.bucket === filter)
+  const liveCount = items.filter((x) => x.bucket === 'live').length
+  const visible = filter === 'all'
+    ? items
+    : items.filter((x) => x.bucket === filter)
+  // Never split the live field. Links and search choose the page containing the selected period.
+  const size = filter === 'all' || filter === 'live' ? Math.max(12, liveCount) : 12
+  const page = Math.floor(Math.max(0, visible.findIndex((x) => x.key === selected)) / size)
+  const pages = Math.ceil(visible.length / size)
+  const cards = visible.slice(page * size, (page + 1) * size)
   const choose = (item: Card) => {
     setSearch(false)
     update('')
     pick(item.key)
-  }
-  useEffect(() => {
-    const list = strip.current
-    if (!list) return
-    const current = list.querySelector<HTMLElement>('[aria-pressed=true]')
-    if (!current) {
-      list.scrollLeft = 0
-      return
-    }
-    const x = current.offsetLeft
-    if (x < list.scrollLeft || x + current.offsetWidth > list.scrollLeft + list.clientWidth)
-      list.scrollLeft = Math.max(0, x - (list.clientWidth - current.offsetWidth) / 2)
-  }, [selected, filter])
-  const move = (n: number) => {
-    const list = strip.current!
-    list.scrollBy({
-      left:
-        n *
-        ((list.firstElementChild?.clientWidth ?? 190) + 12) *
-        Math.max(1, Math.floor(list.clientWidth / 410)),
-      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    })
   }
   const term = query.trim().toLowerCase()
   const results = items.filter((x) =>
@@ -72,7 +56,7 @@ export function ScheduleStrip({
           {filters.map((f) => (
             <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
               {t[f]}
-              {f === 'live' && <small>{items.filter((x) => x.bucket === 'live').length}</small>}
+              {f === 'live' && <small>{liveCount}</small>}
             </button>
           ))}
         </div>
@@ -80,37 +64,21 @@ export function ScheduleStrip({
           <button className="square" title={t.search} aria-label={t.search} onClick={() => setSearch(true)}>
             <Icon name="search" size={16} />
           </button>
-          <button className="square" aria-label={t.prev} disabled={!visible.length} onClick={() => move(-1)}>
-            <Icon name="left" size={15} />
-          </button>
-          <button className="square" aria-label={t.next} disabled={!visible.length} onClick={() => move(1)}>
-            <Icon name="right" size={15} />
-          </button>
+          {pages > 1 && (
+            <>
+              <button className="square" aria-label={t.prev} disabled={!page} onClick={() => pick(visible[(page-1)*size].key)}>
+                <Icon name="left" size={15} />
+              </button>
+              <small className="mono" aria-live="polite">{page+1} / {pages}</small>
+              <button className="square" aria-label={t.next} disabled={page+1 >= pages} onClick={() => pick(visible[(page+1)*size].key)}>
+                <Icon name="right" size={15} />
+              </button>
+            </>
+          )}
         </div>
       </div>
-      <div
-        className="strip"
-        ref={strip}
-        onPointerDown={(e) => {
-          drag.current =
-            e.pointerType === 'mouse' && e.button === 0
-              ? { x: e.clientX, left: e.currentTarget.scrollLeft, moved: false }
-              : null
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current
-          if (!d || !(e.buttons & 1)) return
-          if (!d.moved && Math.abs(e.clientX - d.x) < 5) return
-          d.moved = true
-          e.currentTarget.setPointerCapture(e.pointerId)
-          e.currentTarget.scrollLeft = d.left + d.x - e.clientX
-        }}
-        onClickCapture={(e) => {
-          if (drag.current?.moved && e.detail) e.stopPropagation()
-          drag.current = null
-        }}
-      >
-        {visible.map((x) => (
+      <div className="strip schedule-grid">
+        {cards.map((x) => (
           <button
             key={x.key}
             className="room"

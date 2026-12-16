@@ -115,7 +115,7 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     const plan = { event: 18, pool: hash('9'), period: '1', opens: 2500, height: 101 }
     const snapshot = { ...live, deployment: { pools: [hash('9'), pool] }, lobby: [current], plans: [plan], rounds: { ...page, items: [past, current] } }
     const view = html(snapshot)
-    for (const key of [t.all,t.live,t.future,t.past,t.search,t.prev,t.next,'#12','#17','#18','>B</span>'])
+    for (const key of [t.all,t.live,t.future,t.past,t.search,'#12','#17','#18','>B</span>'])
       expect(view).toContain(key)
     expect(view.indexOf('data-id="' + pool + ':' + period + '"')).toBeLessThan(view.indexOf('data-id="' + pool + ':1"'))
     expect(view).not.toContain('past-periods')
@@ -124,6 +124,18 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
       expect(() => readSnapshot({...snapshot,plans:[{...plan,...patch}]})).toThrow()
     }
     expect(() => readSnapshot({...snapshot,lobby:[{...current,event:13}]})).toThrow()
+  })
+  it('R-94: keeps twelve concurrent events together and pages older results without a carousel', () => {
+    const pools = Array.from('123456789abc', hash)
+    const current = pools.map((pool, i) => ({ ...round, pool, event: i+2 }))
+    const past = { ...round, phase: 'ready', outcome: 'refund', fee: '0', settlement: hash('8'), period: '1', event: 1 }
+    const view = html({ ...live, deployment: { pools }, lobby: current, rounds: { ...page, items: [past,...current] } })
+    expect(view).toContain('class="strip schedule-grid"')
+    expect(view.match(/class="room"/g)).toHaveLength(12)
+    for (const item of current) expect(view).toContain('data-id="' + item.pool + ':' + period + '"')
+    expect(view).not.toContain('data-id="' + pool + ':1"')
+    expect(view).toContain('1 / 2')
+    for (const action of [t.prev, t.next]) expect(view).toContain('aria-label="' + action + '"')
   })
   it('R-94: a plan without an opening cannot show a ticket or confirmed pot', () => {
     const plan = { event: 9, pool, period: '1', opens: 2500, height: 101 }
