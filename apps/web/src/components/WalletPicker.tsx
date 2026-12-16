@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { SourceConfig } from '../data/networks.ts'
 import { useCopy } from '../copy/index.ts'
 import { acceptsSigner, canWrite } from '../wallet.ts'
+import { isPinnedClient } from '../walletClient.ts'
 import type { SelectedWallet } from '../walletContext.ts'
 import testnet4 from '../../../../config/feed.example.json'
 import testnet3 from '../../../../config/feed.testnet3.example.json'
@@ -26,7 +27,7 @@ export default function WalletPicker(props: Props) {
 }
 
 function Connection({ profile, request, choose, pinned }: Props & { pinned: ccc.Client }) {
-  const { open, disconnect, wallet, signerInfo } = ccc.useCcc()
+  const { open, disconnect, wallet, signerInfo, client } = ccc.useCcc()
   const [error, report] = useState<{ request: number; text: string }>()
   const zh = useCopy().zh
   useEffect(() => { open() }, [request, open])
@@ -36,7 +37,7 @@ function Connection({ profile, request, choose, pinned }: Props & { pinned: ccc.
     const { signer, name } = signerInfo
     let current = true
     async function read() {
-      if (signer.client !== pinned || !acceptsSigner(profile, signer) || !(await signer.isConnected()))
+      if (!isPinnedClient(signer.client, client, pinned) || !acceptsSigner(profile, signer) || !(await signer.isConnected()))
         throw Error('Incompatible testnet wallet')
       const address = await signer.getRecommendedAddressObj()
       if (address.prefix !== 'ckt') throw Error('Expected CKB Testnet')
@@ -49,11 +50,11 @@ function Connection({ profile, request, choose, pinned }: Props & { pinned: ccc.
     }
     void read().catch(() => {
       if (current) {
-        report({ request, text: zh ? '无法读取测试网账户，请检查钱包网络后重连。' : 'Check your testnet wallet and reconnect.' })
+        report({ request, text: zh ? '未能读取 CKB 测试网地址，请确认已连接所选账户后重试。' : 'Could not read the CKB testnet address. Check the selected account and reconnect.' })
         disconnect()
       }
     })
     return () => { current = false }
-  }, [wallet, signerInfo, choose, profile, pinned, disconnect, zh, request])
+  }, [wallet, signerInfo, choose, profile, pinned, client, disconnect, zh, request])
   return error?.request === request ? <button className="wallet-notice" role="alert" onClick={() => report(undefined)}>{error.text}</button> : null
 }

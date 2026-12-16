@@ -53,7 +53,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | Player time | Opening, closing and refund times use the browser time zone with its UTC offset. |
 | Race card | One ticket board shows each horse, admitted stake share, pending entries, refunds and payouts. Expand a runner to inspect the registered scripts. |
 | Bitcoin replay | Each runner follows its registered script group. Replay up to 12 linked coinbase payments. Historical share affects pace, never settlement. |
-| [Blockrace](apps/web/README.md) | Testnet3, Testnet4, read-only mainnet and isolated Playground. The CCC wallet picker is available on configured testnets. |
+| [Blockrace](apps/web/README.md) | Testnet3, Testnet4, read-only mainnet and isolated Playground. The CCC wallet picker accepts fee-rate wrappers of the configured testnet client and verifies the selected account. |
 | Schedule | Practice and live races share filters, search and navigation. The feed stores event numbers. Pool letters follow watch order. Receipts retain the on-chain pool ID and period. Unplanned races are numbered by opening height. Live events stay together in a responsive six-column grid. Other events are paged. |
 | Bet receipts | Follow submissions into the roster by pool, period and Bet output. The ticket checks the Bitcoin commitment window before prompting the wallet. |
 | Track | Bitcoin block hashes and coinbase data shape the chase and scenery. CKB advances illuminate the rail. The track continues across selections, supports fullscreen, pause and reduced motion, and has no bearing on payouts. |
