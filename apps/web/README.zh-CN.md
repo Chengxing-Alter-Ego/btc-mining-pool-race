@@ -2,21 +2,25 @@
 
 [English](README.md) | 简体中文
 
-默认打开 Testnet4，可切换到 [Testnet3](http://127.0.0.1:5173/?network=testnet3&lang=zh-CN) 和只读主网。服务接通后，即使还没有配置 Race 部署，也可以查看 CKB 与 Bitcoin 高度。需要离线回放时，可收藏[练习场直链](http://127.0.0.1:5173/?mode=playground&network=testnet3&lang=zh-CN)。练习页与样例只在通过直链进入时加载。退出时返回链接指定的网络，未指定时返回 Testnet4。刷新或离开后练习记录清空。
+实网前端默认使用 Testnet4，可切换到 [Testnet3](http://127.0.0.1:5173/?network=testnet3&lang=zh-CN) 和只读主网。服务接通后，即使还没有配置 Race 部署，也可以查看 CKB 与 Bitcoin 高度。
 
 ## 本地运行
 
-在仓库根目录执行以下命令。需要 Node.js 22.12 或更新的 22.x、npm 和 GNU Make。Windows 用户可以在 WSL 中运行。
+准备 Node.js 22.12 或更高的 22.x 版本、npm 和 GNU Make。Windows 上可用 WSL。在仓库根目录运行以下命令。首次使用或锁文件变更时才需要第一行。
 
 ```sh
 make setup-js
 cd apps/web
-make dev
+npm run playground
 ```
 
-首次安装或锁文件变更后用 `make setup-js` 安装依赖。打开 Vite 打印的地址，通常是[测试网入口](http://127.0.0.1:5173/?lang=zh-CN)。如端口已占用，请将链接中的端口改为终端显示的端口。按 Ctrl+C 停止。下次只需在 `apps/web` 执行 `make dev`。
+Vite 只监听本机回环地址。若浏览器未自动打开，请访问[本地练习场](http://127.0.0.1:5173/?mode=playground&lang=zh-CN)。本页所有本地链接的端口以 Vite 输出为准。练习只用模拟 CKB，无需钱包、节点或主办方服务。刷新或退出会清空练习记录。按 Ctrl+C 停止。在 `apps/web` 运行 `make dev` 可从实网大厅开始调试。
 
-在同一目录执行 `make check`，离线完成类型检查、lint、测试和生产构建。`dist/` 可由任意本地静态服务器从根路径提供。测试网和练习场共用一次构建。练习不依赖钱包、节点或主办方服务。测试网没有数据时不会自动切到练习场。
+## 生产构建
+
+在 `apps/web` 运行 `make check` 完成类型检查、代码检查、测试和生产构建，也可用 `npm run build` 单独构建。只部署 `dist/`。生产构建排除练习场代码、回放控件和样例数据。数据源中断时，页面仍停留在用户选择的网络。
+
+访问旧的 `?mode=playground` 链接会进入**实网大厅**。只保留语言和网络，旧练习链接未指定网络时使用 Testnet3。场次、回放和账户参数会被清空，模拟注单不会转成实网下注。
 
 ## 读取测试网数据
 

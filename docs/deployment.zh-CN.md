@@ -29,7 +29,7 @@ target/debug/race-feed serve config/feed.mainnet.example.json build/mainnet.sqli
 | CKB 测试网与 Bitcoin Testnet3 | [Testnet3 配置](../config/feed.testnet3.example.json) | [Testnet3 快照](http://127.0.0.1:8789/v1/snapshot) |
 | CKB 测试网与 Bitcoin Testnet4 | [Testnet4 配置](../config/feed.example.json) | [Testnet4 快照](http://127.0.0.1:8787/v1/snapshot) |
 | CKB 主网与 Bitcoin 主网 | [主网配置](../config/feed.mainnet.example.json) | [主网快照](http://127.0.0.1:8788/v1/snapshot) |
-| 练习场 | 内存样例 | 不访问网络、数据库或钱包 |
+| [本地练习场](../apps/web/README.zh-CN.md#本地运行) | 开发服务中的内存样例 | 生产构建不包含练习场 |
 
 核对所选清单与快照中的 `network`、`genesis`（CKB）和 `bitcoinGenesis`。两个读取程序分别验证各自的创世块，Bitcoin 独立刷新。未配置部署时，CKB 首次同步成功后返回 `unconfigured`，赛事列表为 null。已经配置部署且尚未索引到赛事时，返回 `ready` 和空列表。数据过期或不可用时明确显示状态，不自动切换到另一张网或练习场。
 
@@ -62,4 +62,4 @@ target/debug/race-feed serve config/feed.mainnet.example.json build/mainnet.sqli
 
 ## 玩家页面的边界
 
-为每张已启用的网络指定可信的接口地址。页面持续标明当前网络，按链和部署隔离账户查询、待确认的 outpoint 和历史记录。切换时取消旧请求并丢弃旧交易草稿。签名前，钱包、快照、存活的 Round 和登记的 SPV 实例都须与所选部署一致。练习场只用模拟资金，不初始化真实数据源。
+为每张已启用的网络指定可信的接口地址。页面持续标明当前网络，按链和部署隔离账户查询、待确认的 outpoint 和历史记录。切换时取消旧请求并丢弃旧交易草稿。签名前，钱包、快照、存活的 Round 和登记的 SPV 实例都须与所选部署一致。本地回放在 `make setup-js` 后通过 `npm --prefix apps/web run playground` 启动。练习只用模拟资金，不初始化真实数据源。公网只部署生产构建生成的 `apps/web/dist/`。

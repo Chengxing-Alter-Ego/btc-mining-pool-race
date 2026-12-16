@@ -8,6 +8,19 @@ Predict which registered payout group will receive at least 90% of the positive 
 
 > **Testnet PoC.** The [recorded v4 deployment](docs/testnet3-runbook.md) runs on CKB testnet and Bitcoin Testnet3. Default builds use empty manifests. Mainnet is read-only.
 
+## Run the Playground locally
+
+Use Node.js 22.12+ (22.x), npm and GNU Make. From the repository root, run `make setup-js` once and again after a lockfile change. Then start the local player.
+
+```sh
+make setup-js
+npm --prefix apps/web run playground
+```
+
+Open the [local Playground](http://127.0.0.1:5173/?mode=playground&lang=en) on the port Vite prints. It uses simulated CKB and needs no wallet, node or operator. Stop with Ctrl+C. [Replay examples](apps/web/README.md#scripted-replays) include payouts, refunds and missed bets.
+
+Production builds exclude the Playground. Old practice links open the live lobby for the specified network, defaulting to Testnet3 for these links. They discard practice selections and never submit a bet.
+
 ## Start the operator
 
 For a new pool, follow the [SDK guide](race-sdk/README.md) to build a map, open a period and retain receipts. To renew a Ready pool you control, run `make setup`, `make preflight` and `node tools/race-operator/setup.mjs` from the repository root. Prepare isolated state and credentials using the [operator guide](tools/race-operator/README.md). Run `--init` only on first import.
@@ -67,13 +80,13 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | Bitcoin replay | Each runner follows its registered script group. Replay up to 12 linked coinbase payments. Historical share affects pace, never settlement. |
 | Race results | Each payout names the winning horse and shows the paid amount from the settlement outputs. Refunded horses rest. The connected testnet address shows its available CKB. Tickets are rechecked after signing. |
 | Target block | The provisional Bitcoin observation shows the 90% threshold in satoshis and how far a single leading horse fell short. |
-| [Blockrace](apps/web/README.md) | Testnet3, Testnet4 and read-only mainnet share the live lobby. An explicit `?mode=playground` link loads the separate offline practice page. The CCC wallet picker accepts fee-rate wrappers of the configured testnet client and verifies the selected account. |
+| [Blockrace](apps/web/README.md) | Testnet3, Testnet4 and read-only mainnet share the live lobby. The Playground runs on the local development server only. The CCC wallet picker accepts fee-rate wrappers of the configured testnet client and verifies the selected account. |
 | [Operator](tools/race-operator/README.md) and [test players](tools/race-npc/README.md) | Stagger Testnet3 renewals, collect, seal, commit and settle. Test players and free faucet requests are opt-in. |
-| Schedule | Every card shows the BTC target height for that period. Search by height (e.g. `#5,416,576`), event or pool in both the Playground and the live lobby. The feed stores event numbers. Pool letters follow watch order. Receipts retain the on-chain pool ID and period. Unplanned races are numbered by opening height. Live events stay together in a responsive six-column grid. Other events are paged. |
+| Schedule | Every card shows the BTC target height for that period. Search by height (e.g. `#5,416,576`), event or pool in both the local Playground and the live lobby. The feed stores event numbers. Pool letters follow watch order. Receipts retain the on-chain pool ID and period. Unplanned races are numbered by opening height. Live events stay together in a responsive six-column grid. Other events are paged. |
 | Bet receipts | Follow submissions into the roster by pool, period and Bet output. The ticket checks the Bitcoin commitment window before prompting the wallet. |
 | Track | Bitcoin block hashes and coinbase data shape the chase and scenery. CKB advances illuminate the rail. The track continues across selections, supports fullscreen, pause and reduced motion, and has no bearing on payouts. |
 | Live tickets | Show available rounds first, distinguish full and closed rosters, share a pool and period link and check the stake before signing with the connected wallet. |
-| Player Q&A | Open Q&A in the header in Playground or on a network to check roster inclusion, results, payouts, carry and refunds. |
+| Player Q&A | Open Q&A in the header of the local Playground or live lobby to check roster inclusion, results, payouts, carry and refunds. |
 
 ## Contract checks
 

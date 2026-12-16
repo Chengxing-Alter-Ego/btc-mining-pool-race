@@ -29,7 +29,7 @@ target/debug/race-feed serve config/feed.mainnet.example.json build/mainnet.sqli
 | CKB testnet and Bitcoin Testnet3 | [Testnet3 profile](../config/feed.testnet3.example.json) | [Testnet3 snapshot](http://127.0.0.1:8789/v1/snapshot) |
 | CKB testnet and Bitcoin Testnet4 | [Testnet4 profile](../config/feed.example.json) | [Testnet4 snapshot](http://127.0.0.1:8787/v1/snapshot) |
 | CKB mainnet and Bitcoin mainnet | [Mainnet profile](../config/feed.mainnet.example.json) | [Mainnet snapshot](http://127.0.0.1:8788/v1/snapshot) |
-| Playground | In-memory samples | No network, database or wallet |
+| [Local Playground](../apps/web/README.md#run-locally) | In-memory samples on the development server | Excluded from production builds |
 
 Check `network`, `genesis` (CKB) and `bitcoinGenesis` against the selected manifest. Each chain reader verifies its own genesis block. Bitcoin refreshes independently. With no deployment the first successful CKB sync returns `unconfigured` and null race lists. A deployed feed with no indexed periods returns `ready` and empty lists. Keep a stale or unavailable source visible as such. Never substitute another network or a practice round.
 
@@ -62,4 +62,4 @@ The [Testnet3](../config/operator.testnet3.example.json) and [Testnet4](../confi
 
 ## Player boundary
 
-Give the player a trusted API origin for each enabled network. Keep the selected network visible and separate account queries, pending outpoints and history by chain and deployment. On a switch, cancel old requests and discard the old transaction draft. Before signing, require the wallet, snapshot, live Round and registered SPV instance to agree with the selected deployment. Playground uses simulated funds and must not initialize a live source.
+Give the player a trusted API origin for each enabled network. Keep the selected network visible and separate account queries, pending outpoints and history by chain and deployment. On a switch, cancel old requests and discard the old transaction draft. Before signing, require the wallet, snapshot, live Round and registered SPV instance to agree with the selected deployment. For local replays, run `npm --prefix apps/web run playground` after `make setup-js`. Practice uses simulated funds and never initializes a live source. Deploy only `apps/web/dist/` from the production build.

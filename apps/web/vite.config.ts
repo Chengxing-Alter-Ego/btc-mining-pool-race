@@ -3,7 +3,23 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'exclude-practice',
+      apply: 'build',
+      generateBundle(_, bundle) {
+        for (const file of Object.values(bundle)) {
+          if (file.type !== 'chunk') continue
+          for (const id of Object.keys(file.modules)) {
+            if (/\/src\/(?:data\/sample\/|Playground\.tsx|practice\.css)/.test(id)) {
+              this.error('Practice code in a production build: ' + id)
+            }
+          }
+        }
+      },
+    },
+  ],
   server: {
     proxy: {
       '/mainnet/v1/': { target: process.env.RACE_MAINNET_PROXY ?? 'http://127.0.0.1:8788', rewrite: (p) => p.slice(8) },

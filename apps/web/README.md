@@ -2,21 +2,25 @@
 
 English | [简体中文](README.zh-CN.md)
 
-The player opens on Testnet4 by default. Select [Testnet3](http://127.0.0.1:5173/?network=testnet3&lang=en) to use its own feed. The live page shows CKB and Bitcoin heights even without a Race deployment. For an offline replay, bookmark [the practice lobby](http://127.0.0.1:5173/?mode=playground&network=testnet3&lang=en). The practice page and samples load only on a direct visit. The exit link returns to the network in the URL, defaulting to Testnet4. Reloading or leaving clears the practice session.
+The live player opens on Testnet4 by default. Select [Testnet3](http://127.0.0.1:5173/?network=testnet3&lang=en) to use its own feed. The live page shows CKB and Bitcoin heights even without a Race deployment.
 
 ## Run locally
 
-Start in the repository root with Node.js 22.12 or a later 22.x release, npm and GNU Make. On Windows use WSL.
+Use Node.js 22.12 or a later 22.x release, npm and GNU Make. On Windows use WSL. Run the first command from the repository root on first use and after lockfile changes.
 
 ```sh
 make setup-js
 cd apps/web
-make dev
+npm run playground
 ```
 
-Run `make setup-js` on first use and after the lockfile changes. Open the address Vite prints, usually [the testnet entry](http://127.0.0.1:5173/?lang=en). If that port is busy, substitute the printed port in these links. Press Ctrl+C to stop. To restart, run `make dev` in `apps/web`.
+This starts Vite on the loopback interface. If no browser opens, visit the [local Playground](http://127.0.0.1:5173/?mode=playground&lang=en). Use the port printed by Vite for all local links on this page. The simulator needs no wallet, node or operator. It clears the practice session when you reload or exit. Press Ctrl+C to stop. Run `make dev` in `apps/web` to start with the network lobby instead.
 
-Run `make check` there for offline type checks, lint, tests and a production build. Serve `dist/` at the root of any local static server. Both modes use the same build. Playground needs no wallet, node or operator. A testnet outage never switches the player into Playground.
+## Production build
+
+Run `make check` in `apps/web` for type checks, lint, tests and a production build, or `npm run build` to build directly. Deploy only `dist/`. The production build excludes practice code, replay controls and sample data. A feed outage keeps the player on the chosen network.
+
+An old `?mode=playground` link now opens the **live** lobby. It retains the language and selected network (Testnet3 if omitted on a practice link), and discards replay, event and account parameters. A saved practice ticket cannot become a live bet.
 
 ## Read the testnet feed
 
