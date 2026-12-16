@@ -124,7 +124,7 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
         {!current ? (zh ? '连接钱包' : 'Connect wallet')
           : 'lookup' in props ? (zh ? '查询我的注单' : 'Find my bets')
           : 'point' in props ? (zh ? '取回这笔下注' : 'Refund this bet')
-          : zh ? '核对并下注' : 'Review bet'}
+          : round && valid ? (zh ? '核对并下注 ' : 'Review bet · ') + formatCkb(stakeAmount(amount)) : zh ? '核对并下注' : 'Review bet'}
       </button>
       {busy && (
         <small role="status">{zh ? '正在核对链上状态，请查看钱包…' : 'Checking the chain and wallet…'}</small>

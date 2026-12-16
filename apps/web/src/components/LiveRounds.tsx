@@ -1,3 +1,4 @@
+import { loadFinish, type Finish } from '../lib/finish.ts'
 import { formFor } from '../lib/form.ts'
 import { useReplay } from '../lib/useReplay.ts'
 import { BlockPlayback } from './BlockPlayback.tsx'
@@ -172,6 +173,9 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
     ?? visible.find((item) => item.pool === requested && (!params.get('period') || params.get('period') === item.period))
     ?? visible[0]
   const r = chosen && 'phase' in chosen ? chosen : undefined
+  const paid = useRead(!stale && !delayed && r?.outcome==='prize' ? roundId(r)+'/'+r.settlement : null,
+    data, signal => loadFinish(r!,source,signal))
+  const result = paid?.failed ? undefined : paid?.value
   const pick = (key: string) => {
     const item = items.find((x) => roundId(x) === key)
     if (!item) return
@@ -213,7 +217,7 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
       </ScheduleStrip>
       {chosen && (
         <Track
-          item={chosen} data={data} stale={stale || !!delayed} now={now}
+          result={result} item={chosen} data={data} stale={stale || !!delayed} now={now}
           state={r ? status(r) : t.stage.planned}
           nearby={items.filter((x) => x.pool === chosen.pool)}
           jump={(key) => { setFilter('all'); pick(key) }}
@@ -222,7 +226,7 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
       {r && (
         <Round
           key={roundId(r)}
-          {...{ r, source, data }}
+          {...{ r, source, data, result }}
           state={status(r)}
           stale={stale || !!delayed}
           hashes={sent[roundId(r)] ?? []}
@@ -233,8 +237,9 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
   )
 }
 
-function Track({ item, data, stale, state, now, nearby, jump }: {
+function Track({ item, result, data, stale, state, now, nearby, jump }: {
   item: RoundSummary | Plan
+  result?: Finish
   data: Snapshot
   stale: boolean
   state: string
@@ -261,8 +266,11 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
   const active = state === f.active
   const [paused, pause] = useState(false)
   const form = useMemo(() => formFor(r?.groups ?? [], !r || stale ? [] : data.bitcoin.trail),[r,stale,data.bitcoin.trail])
-  const replay = useReplay(form,paused)
-  const field = r ? { rates: form.rates, hit: form.hits[replay.index] ?? null } : undefined
+  const finished=!!r && r.outcome!=='waiting'
+  const replay = useReplay(form,paused||finished)
+  const finish = finished ? (result?.winner ?? 'pasture') : undefined
+  const paidLabel=result ? (t.zh ? (result.winner+1)+' 号 '+silk(result.winner,true)+' 夺冠' : '#'+(result.winner+1)+' '+silk(result.winner,false)+' wins') : undefined
+  const field = r ? { rates: form.rates, hit: finished ? null : form.hits[replay.index] ?? null } : undefined
   return (
     <>
       <section
@@ -274,13 +282,15 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
       >
         <div className="art" />
         <RaceWind
-          key={roundId(item)}
+          key={roundId(item)+'/'+(finish??'live')}
           field={field}
+          finish={finish}
+          resultLabel={finished ? paidLabel ?? state : undefined}
           onPause={pause}
-          replayHeight={form.blocks[replay.index]?.height}
-          ckb={!stale && data.status === 'ready' ? data.ckb.height : undefined}
-          btc={!stale && data.bitcoin.status === 'ready' ? data.bitcoin.height : undefined}
-          art={!stale && data.bitcoin.status === 'ready' ? data.bitcoin.art : undefined}
+          replayHeight={finished ? undefined : form.blocks[replay.index]?.height}
+          ckb={!finished && !stale && data.status === 'ready' ? data.ckb.height : undefined}
+          btc={!finished && !stale && data.bitcoin.status === 'ready' ? data.bitcoin.height : undefined}
+          art={!finished && !stale && data.bitcoin.status === 'ready' ? data.bitcoin.art : undefined}
         />
         <div className="speed" />
         <div className="hero-content">
@@ -288,7 +298,7 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
             <span className="status"><i />{state}</span>
             <button onClick={() => show(true)}>{title} <Icon name="right" size={14} /></button>
           </div>
-          <h1>{!r ? t.starts : r.outcome !== 'waiting' ? f.pastPot : t.total}</h1>
+          <h1 className={result ? 'winning-name' : undefined}>{paidLabel ?? (!r ? t.starts : r.outcome !== 'waiting' ? f.pastPot : t.total)}</h1>
           {'opens' in item ? (
             <>
               <div className="jackpot date"><span>{time(item.opens, t.zh)}</span></div>
@@ -297,12 +307,15 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
           ) : (
             <>
               <div className="jackpot">
-                <span>{ckbValue(item.fresh + item.carry)}</span><em>CKB</em>
+                <span>{ckbValue(result?.paid ?? (item.fresh + item.carry))}</span><em>CKB</em>
               </div>
-              <div className="split">
+              {result ? <div className="split podium-stats">
+                <b>{t.zh ? result.tickets+' 笔中奖' : result.tickets+' winning tickets'}</b><i>·</i>
+                {t.zh?'原奖池':'Gross pot'} <b>{formatCkb(item.fresh+item.carry)}</b>
+              </div> : <div className="split">
                 {t.carried} <b>{formatCkb(item.carry)}</b><i>+</i>
                 {t.fresh} <b>{formatCkb(item.fresh)}</b>
-              </div>
+              </div>}
             </>
           )}
           <div className="meta">
@@ -312,7 +325,7 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
                 <ClockDigits seconds={r.terms.betDeadline - now - 60} />
               </span>
             )}
-            <span><Icon name="block" size={16} />{t.target} <b>#{formatInt(item.height)}</b></span>
+            <span><i className="target-coin" aria-label="Bitcoin">₿</i>{t.target} <b>#{formatInt(item.height)}</b></span>
             {r && (
               <span>{active ? (t.zh ? '剩余名额' : 'Seats left') : (t.zh ? '已入围' : 'Admitted')}{' '}
                 <b>{active ? Math.max(0, r.terms.maxBets - r.count) : r.count} / {r.terms.maxBets}</b>
@@ -321,7 +334,7 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
           </div>
         </div>
       </section>
-      {!paused && <BlockPlayback form={form} replay={replay} />}
+      {!paused && !finished && <BlockPlayback form={form} replay={replay} />}
       {details && (
         <Modal title={title} close={() => show(false)}>
           <div className="event-info">
@@ -347,6 +360,7 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
 
 
 function Round({
+  result,
   r,
   data,
   source,
@@ -355,6 +369,7 @@ function Round({
   state,
   onSent,
 }: Selected & {
+  result?: Finish
   stale: boolean
   hashes: string[]
   state: string
@@ -400,18 +415,39 @@ function Round({
               </div>
               <div className="admitted"><strong>{r.count}</strong> / {r.terms.maxBets} {t.zh ? '注入围' : 'admitted'}</div>
             </div>
+            {finished && <div role="status" className="finish-board" data-kind={result ? 'prize':r.outcome}>
+              {result ? <>
+                <span className="champion-medal" aria-hidden="true">{result.winner+1}</span>
+                <div>
+                  <small>{t.zh?'冠军':'Winner'} · BTC #{formatInt(r.height)}</small>
+                  <strong>{t.zh ? (result.winner+1)+' 号 '+silk(result.winner,true) : '#'+(result.winner+1)+' '+silk(result.winner,false)}</strong>
+                </div>
+                <div className="prize-total">
+                  <small>{t.zh ? result.tickets+' 笔中奖 · 共分得' : result.tickets+' winning tickets · Paid'}</small>
+                  <strong>{formatCkb(result.paid)}</strong>
+                </div>
+              </> : <div>
+                <strong>{f.outcome[r.outcome]}</strong>
+                <span>{r.outcome==='prize' ? (t.zh?'正在核对结算交易的收款输出':'Checking settlement outputs') :
+                  r.outcome==='carry' ? (t.zh?'无人押中，滚入下一期 ':'No winning ticket. Carried forward ')+formatCkb(r.remainingCarry) :
+                  r.outcome==='cancelled' ? f.cancelNote :
+                  (r.requestAt!==null ? (t.zh?'退款申请后已退回入围本金 ':'Admitted stakes returned after a refund request ') :
+                    (t.zh?'目标块未命中登记脚本，退回本金 ':'No script matched. Stakes returned '))+formatCkb(r.fresh)}
+                </span>
+              </div>}
+            </div>}
             <div className="field-shares">
               {r.groups.map((group, i) => {
                 const value = r.stakes[i]
                 const width = formatShare(value, r.fresh)
                 return (
-                  <div key={i} className="runner-share" data-index={i % 4}>
+                  <div key={i} className="runner-share" data-winner={result?.winner===i} data-index={i % 4}>
                     <span className="silk">{i+1}</span>
-                    <b>{silk(i, t.zh)}</b>
+                    <b>{silk(i, t.zh)}{result?.winner===i && <i className="winner-flag">{t.zh?'冠军':'Winner'}</i>}</b>
                     <span className="support"><i style={{width: value ? width : '0%'}} /></span>
                     <span className="percent">{width}</span>
                     <strong>{formatCkb(value)}</strong>
-                    {!!form.blocks.length && <small className="history-score">
+                    {!finished && !!form.blocks.length && <small className="history-score">
                       {t.zh ? '近 ' + form.blocks.length + ' 块命中 ' : 'Recent matches '}
                       <b>{form.counts[i]}/{form.blocks.length}</b> · {formatShare(BigInt(form.counts[i]), BigInt(form.blocks.length))}
                     </small>}
@@ -424,7 +460,7 @@ function Round({
               })}
             </div>
             <div className="book-title slip-title">
-              <h2>{f.list}</h2>
+              <h2>{t.zh ? '逐笔注单' : 'Ticket details'}</h2>
               <small>{t.zh ? '按上链记录 · 每注可查交易' : 'On-chain tickets · links to transactions'}</small>
             </div>
             <BetList stale={stale} key={roundId(r)} source={source} data={data} scope={r} />
@@ -673,9 +709,9 @@ function BetList({ data, source, scope, stale }: Props & { scope: BetScope; stal
             </div>
             <strong>{formatCkb(b.stake)}</strong>
             <div className="book-state">
-              <b>{t.state[b.state]}</b>
+              <b>{b.state==='won' ? (t.zh?'中奖到账':'Winnings paid') : t.state[b.state]}</b>
               {b.paid !== null && <a href={explorer + b.transaction} target="_blank" rel="noopener noreferrer"
-                title={b.transaction + ':' + b.outputIndex}>{f.paid} {formatCkb(b.paid)} ↗</a>}
+                title={b.transaction + ':' + b.outputIndex}>{b.state==='won' ? '' : f.paid+' '}{formatCkb(b.paid)} ↗</a>}
               {['locked','queued','excluded','returnable'].includes(b.state) && (
                 <small>{f.refundAfter} · {time(b.refundAfter, t.zh)}</small>
               )}

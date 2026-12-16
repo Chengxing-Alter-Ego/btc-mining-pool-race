@@ -49,7 +49,7 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
       <header>
         <div className="wrap offline-mast flex spaced">
           <div className="brand flex">
-            <Horse size={40} />
+            <div className="race-symbol" aria-hidden="true"><i>₿</i><Horse size={34} /></div>
             <span>
               BLOCK<em>RACE</em>
             </span>

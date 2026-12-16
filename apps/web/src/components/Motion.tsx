@@ -3,10 +3,10 @@ import { useCopy } from '../copy/index.ts'
 import { advance, paintRace, raceState, type Tips } from '../lib/gallop.ts'
 import { left } from '../lib/market.ts'
 
-export function RaceWind({ ckb, btc, art, field, onPause, replayHeight }: Tips & { onPause?: (value:boolean)=>void; replayHeight?:number }) {
+export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, replayHeight }: Tips & { resultLabel?:string; onPause?: (value:boolean)=>void; replayHeight?:number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const tips = useRef<Tips>({ ckb, btc, art, field })
-  const [race] = useState(() => raceState({ ckb, btc, art, field }))
+  const tips = useRef<Tips>({ ckb, btc, art, field, finish })
+  const [race] = useState(() => raceState({ ckb, btc, art, field, finish }))
   const stage = useRef<HTMLDivElement>(null)
   const [expanded, expand] = useState(false)
   const [canExpand, enable] = useState(() => typeof document !== 'undefined' && !!document.fullscreenEnabled)
@@ -26,8 +26,8 @@ export function RaceWind({ ckb, btc, art, field, onPause, replayHeight }: Tips &
   const [paused, pause] = useState(false)
   const zh = useCopy().zh
   useEffect(() => {
-    tips.current = { ckb, btc, art, field }
-  }, [ckb, btc, art, field])
+    tips.current = { ckb, btc, art, field, finish }
+  }, [ckb, btc, art, field, finish])
   useEffect(() => {
     const el = canvas.current
     if (!el || !window.matchMedia || !window.IntersectionObserver || !window.Path2D) return
@@ -37,6 +37,9 @@ export function RaceWind({ ckb, btc, art, field, onPause, replayHeight }: Tips &
     let visible = false,
       frame = 0,
       prev = 0
+    const region=Intl.DateTimeFormat().resolvedOptions().timeZone.split('/')[0]
+    const scenery=region==='Asia' ? 1 : region==='America' ? 2 : 0
+    let minute=-1,hour=0
     function draw(now: number) {
       frame = requestAnimationFrame(draw)
       if (now - prev < 1000 / 45) return
@@ -52,7 +55,13 @@ export function RaceWind({ ckb, btc, art, field, onPause, replayHeight }: Tips &
         el!.width = width
         el!.height = height
       }
-      advance(race, tips.current, dt)
+      const bucket=Math.floor(Date.now()/60000)
+      if(minute!==bucket){
+        const wall=new Date()
+        hour=wall.getHours()+wall.getMinutes()/60
+        minute=bucket
+      }
+      advance(race,{...tips.current,scenery,hour},dt)
       paintRace(ctx!, width, height, race)
       if (!el!.dataset.painted) el!.dataset.painted = 'true'
     }
@@ -81,7 +90,7 @@ export function RaceWind({ ckb, btc, art, field, onPause, replayHeight }: Tips &
   const hint = zh ? '最新 BTC 区块驱动的动画，与开奖结果无关' : 'Art driven by the latest BTC block, independent of payouts'
   const shown = paused ? race.tips : { btc, art }
   return (
-    <div className="wind-world" ref={stage}>
+    <div className="wind-world" ref={stage} data-scene={finish===undefined?'live':finish==='pasture'?'rest':'victory'}>
       <canvas className="wind" ref={canvas} data-ckb={ckb} data-btc={btc} aria-hidden="true" />
       <button
         type="button"
@@ -112,7 +121,7 @@ export function RaceWind({ ckb, btc, art, field, onPause, replayHeight }: Tips &
       {expanded && <div className="wind-caption">
         {!paused && replayHeight && <b>{zh ? '回看区块' : 'Replay block'} #{replayHeight.toLocaleString('en-US')} · {field?.hit == null ? (zh?'无命中':'No match') : '#' + (field.hit+1) + (zh?' 加速':' surges')}</b>}
         {shown.art && <b>Coinbase · BTC #{shown.btc?.toLocaleString('en-US')} · {shown.art.total.toLocaleString('en-US')} sat · {shown.art.outputs} {zh ? '个输出' : 'outputs'}</b>}
-        {shown.art ? hint : zh ? '赛道动画 · 未使用实时区块数据' : 'Illustration · no live block data'}
+        {resultLabel ?? (shown.art ? hint : zh ? '赛道动画 · 未使用实时区块数据' : 'Illustration · no live block data')}
       </div>}
     </div>
   )

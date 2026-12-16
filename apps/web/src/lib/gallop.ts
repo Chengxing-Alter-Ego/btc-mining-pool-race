@@ -2,7 +2,7 @@
 type Point = { x: number; y: number }
 // This seed drives the illustration only. No wager, roster or settlement data enters it.
 export type BlockArt = { hash: string; outputs: number; total: number }
-export type Tips = { ckb?: number; btc?: number | null; art?: BlockArt; field?: { rates: number[]; hit: number | null } }
+export type Tips = { finish?: number | "pasture"; hour?: number; scenery?: number; ckb?: number; btc?: number | null; art?: BlockArt; field?: { rates: number[]; hit: number | null } }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const clamp = (x: number) => min(1, max(0, x))
 function noise(n: number) {
@@ -22,7 +22,7 @@ function horse(lane: number, count: number) {
 export function raceState(tips: Tips) {
   const seed = blockSeed(tips)
   return {
-    seed, tips, previous: seed, age: 6, t: 0, distance: 0, speed: 1, surge: 0, spark: 0,
+    seed, tips, finishAge:0, previous: seed, age: 6, t: 0, distance: 0, speed: 1, surge: 0, spark: 0,
     scene: 0, elapsed: 0, duration: 5 + 4 * noise(seed), zoom: 1,
     horses: Array.from({length: tips.field?.rates.length || 3},(_,i) => horse(i,tips.field?.rates.length || 3)),
   }
@@ -49,10 +49,32 @@ export function advance(r: Race, tips: Tips, dt: number) {
       r.duration = 5 + 4 * noise(seed)
     }
   }
-  if (tips.ckb != null || tips.btc != null || tips.field)
-    r.tips = { field: tips.field, ckb: tips.ckb ?? r.tips.ckb, btc: tips.btc ?? r.tips.btc, art: tips.btc == null ? r.tips.art : tips.art }
+  r.finishAge = tips.finish === r.tips.finish ? r.finishAge + dt : 0
+  if (tips.ckb != null || tips.btc != null || tips.field || tips.finish!==undefined || r.tips.finish!==undefined || tips.hour!==undefined)
+    r.tips = { finish:tips.finish, hour:tips.hour, scenery:tips.scenery, field: tips.field, ckb: tips.ckb ?? r.tips.ckb, btc: tips.btc ?? r.tips.btc, art: tips.btc == null ? r.tips.art : tips.art }
   r.age += dt
   r.t += dt
+  const finish=tips.finish
+  if(finish !== undefined){
+    r.surge=0
+    r.spark=0
+    const resting=finish==='pasture'
+    const progress=1-Math.exp(-r.finishAge*1.9)
+    r.zoom=resting?0.98:0.94
+    r.distance+=resting?0:dt*(1.16-0.41*progress)
+    for(let i=0;i<count;i++){
+      const h=r.horses[i]
+      h.v=0
+      h.x=resting ? 0.24+0.49*((i%2)*Math.ceil(count/2)+Math.floor(i/2))/max(1,count-1) :
+        i===finish ? 0.606+0.126*progress+0.012*sin(r.t*1.7) :
+        0.483-0.228*((i-finish+count-1)%count)/max(1,count-2)+0.017*sin(r.t+i*2.7)
+      if(!resting){
+        h.effort=i===finish?0.92:0.45
+        h.stride+=dt*(1.68-progress*0.54+sin(i+0.8*r.t)*0.047)
+      }
+    }
+    return
+  }
   r.surge = max(0, r.surge - dt / 4.5)
   r.spark = max(0, r.spark - dt / 1.5)
   r.elapsed += dt
@@ -203,8 +225,8 @@ function segment(c: Pen, a: Point, b: Point, w: number, h: number, base: Paint, 
   c.fill()
   c.restore()
 }
-function leg(c: Pen, root: Point, phase: number, fore: boolean, near: boolean, color: string, mid: string, reach: number) {
-  const shoe = hoof(phase, fore)
+function leg(c: Pen, root: Point, phase: number, fore: boolean, near: boolean, color: string, mid: string, reach: number, resting=false) {
+  const shoe = resting ? {x: (near?10:-9)+(fore?1:-5),y:0} : hoof(phase, fore)
   shoe.x = shoe.x * reach + (fore ? 39 : -43)
   const swing = max(0, -shoe.y / 42)
   const ankle = { x: shoe.x - 3 + 9 * swing, y: shoe.y - 9 }
@@ -213,7 +235,7 @@ function leg(c: Pen, root: Point, phase: number, fore: boolean, near: boolean, c
   const dx = ankle.x - a.x,
     dy = ankle.y - a.y,
     d = max(1, Math.hypot(dx, dy))
-  const lift = Math.sqrt(max(0, 31 * 31 - (d * d) / 4))
+  const lift = resting ? (fore ? 2 : 8) : Math.sqrt(max(0, 31 * 31 - (d * d) / 4))
   const b = { x: a.x + dx * 0.5 + (dy / d) * lift * bend, y: a.y + dy * 0.5 - (dx / d) * lift * bend }
   const edge = color + (near ? 'a6' : '53')
   const base = near ? gradient(c, root.x, root.y, ankle.x, ankle.y, mid, '#101925', '#040a12') : '#0b1621'
@@ -254,21 +276,45 @@ const coats = [
   ['#ff994d', '#99401b', '#3b1d20', '#ffdb96'],
   ['#c8afff', '#7655cb', '#271832', '#f5d6ff'],
 ]
-function runner(c: Pen, lane: number, time: number, step: number, effort = 0.5, reach = 1) {
+// Settled runners drop their tails and manes with gravity. The head can
+// turn independently while the hooves keep contact with the same turf.
+function restingHair(c:Pen,x:number,y:number,time:number,edge:string,tail:boolean,angle=0) {
+  for(let i=0;i<14;i++){
+    const v=i/14
+    const u=tail ? x-4*v : x-31*v
+    const h=tail ? y+5*v : y+20*v
+    c.save()
+    c.translate(u,h)
+    c.rotate(-angle)
+    const wind=sin(time*1.3+v*1.5)*5
+    const dx=(tail?-15:7)+wind-v*6
+    const dy=(tail?73:23)*(0.76+0.32*noise(i*71))
+    c.beginPath()
+    c.moveTo(0,0)
+    c.bezierCurveTo(dx,dy*0.14,dx+wind*2,dy*0.73,dx+wind,dy)
+    c.bezierCurveTo(dx+5,dy*0.73,dx+10,dy*0.32,3,0)
+    c.fillStyle=i%3?edge+'99':'#061520b0'
+    c.fill()
+    c.restore()
+  }
+}
+
+function runner(c: Pen, lane: number, time: number, step: number, effort = 0.5, reach = 1, resting=false) {
   const [edge, mid, shade, light] = coats[lane % coats.length]
   const f = step * turn,
-    rise = -(5.2 - 2.3 * effort) * cos(f - 0.75),
-    pitch = sin(f - 1.5) * 0.065 + 0.054 * (effort - 0.4)
+    rise = resting ? 1.1*sin(time*1.5) : -(5.2 - 2.3 * effort) * cos(f - 0.75),
+    pitch = resting ? 0.018*sin(time*1.5) : sin(f - 1.5) * 0.065 + 0.054 * (effort - 0.4)
   const hip = { x: -43, y: -78 + rise - pitch * 43 },
     shoulder = { x: 39, y: -78 + rise + pitch * 39 }
   c.lineJoin = 'round'
   c.lineCap = 'round'
-  leg(c, hip, step, false, false, edge, mid, reach)
-  leg(c, shoulder, step - 0.31, true, false, edge, mid, reach)
+  leg(c, hip, step, false, false, edge, mid, reach, resting)
+  leg(c, shoulder, step - 0.31, true, false, edge, mid, reach, resting)
   c.save()
   c.translate(0, rise)
   c.rotate(pitch)
-  hair(c, -59, -87, time, edge, true)
+  if(resting)restingHair(c,-59,-87,time,edge,true)
+  else hair(c, -59, -87, time, edge, true)
   const coat = gradient(c, -8, -106, 0, -51, edge, mid, shade, '#081221')
   // Croup, barrel and withers.
   shape(
@@ -288,14 +334,16 @@ function runner(c: Pen, lane: number, time: number, step: number, effort = 0.5, 
   // A neck reaching forward on each beat, with the head nodding independently.
   c.save()
   c.translate(30, -88)
-  c.rotate(0.055 * cos(f) + 0.043 * sin(time * 1.1) + 0.22 * (effort - 0.42))
-  hair(c, 44, -47, time + 0.5, edge, false)
+  const nibble=1.695+0.031*sin(time*4.4)-0.87*Math.pow(max(0,sin(time*0.51+lane)),7)
+  c.rotate(resting ? nibble : 0.055 * cos(f) + 0.043 * sin(time * 1.1) + 0.22 * (effort - 0.42))
+  if(resting)restingHair(c,44,-47,time,edge,false,nibble)
+  else hair(c, 44, -47, time + 0.5, edge, false)
   const neck = gradient(c, 21, -43, 43, 3, edge, mid, shade, '#08111c')
   shape(c, 'M-15 -12 C6 -23 14 -58 46 -49 L56 -38 Q39 -29 29 5 C23 25 2 26 -8 16 Q9 -8 -15 -12Z', neck)
   shape(c, 'M-13 -12 C11 -33 20 -57 47 -49 Q26 -50 14 -27Z M12 -17 L40 -43 Q27 -24 18 -4Z', light + 'b5')
   shape(c, 'M6 11 Q32 -7 41 -35 Q36 -6 26 5 L19 13Z', edge + '68')
   c.translate(44, -40)
-  c.rotate(0.09 * sin(f + 0.8) - 0.11 * (effort - 0.42))
+  c.rotate(resting ? 0.53-nibble+0.05*sin(time*4.4) : 0.09 * sin(f + 0.8) - 0.11 * (effort - 0.42))
   // Ears, forehead, cheek, blaze, soft muzzle, eye and nostril.
   shape(
     c,
@@ -312,8 +360,8 @@ function runner(c: Pen, lane: number, time: number, step: number, effort = 0.5, 
   line(c, 27, 25, 36, 26, edge + 'af')
   c.restore()
   c.restore()
-  leg(c, hip, step - 0.15, false, true, edge, mid, reach)
-  leg(c, shoulder, step - 0.46, true, true, edge, mid, reach)
+  leg(c, hip, step - 0.15, false, true, edge, mid, reach, resting)
+  leg(c, shoulder, step - 0.46, true, true, edge, mid, reach, resting)
   // Blend the upper limbs back into the coat.
   c.save()
   c.translate(0, rise)
@@ -325,6 +373,7 @@ function runner(c: Pen, lane: number, time: number, step: number, effort = 0.5, 
   )
   shape(c, 'M-58 -80 Q-52 -98 -33 -92 Q-53 -89 -58 -67 M29 -73 Q34 -97 48 -90 Q36 -85 29 -73', light + '97')
   c.restore()
+  if(resting)return
   for (let i = 0; i < 14; i++) {
     const age = wrap(step + i / 14),
       x = 38 - 308 * age
@@ -369,16 +418,107 @@ function halo(c: Pen,x: number,y: number,r: number,color: string) {
   g.addColorStop(1,color+'00')
   ellipse(c,{x,y},r,r,g)
 }
+// Daily light follows the viewer's clock. A time zone only selects scenery,
+// never a position request, a remote map or an input to the race result.
+export function skyAt(hour:number) {
+  return clamp(0.5 - 0.82*cos(hour*turn/24))
+}
+function landscape(c: Pen,w:number,t:number,variant:number,ridge:string,light:string) {
+  // Pagoda eaves, a wind farm and a distant city share the existing parallax.
+  const step=variant===2?24:157
+  for(let i=0;i<w/step+2;i++) {
+    const x=i*step-wrap(t*15,step)
+    const k=Math.floor(t*15/step)+i
+    const y=97+noise(k*13)*22
+    c.save()
+    c.translate(x,y)
+    c.fillStyle=ridge
+    if(variant===0) {
+      line(c,0,0,0,47,ridge,2)
+      for(let j=0;j<3;j++){
+        c.save()
+        c.rotate(j*turn/3+t*0.92+k)
+        line(c,0,0,15,0,ridge,1.6)
+        c.restore()
+      }
+    } else if(variant===1){
+      c.fillRect(-5,0,10,45)
+      for(let j=0;j<3;j++){
+        const v=8+j*3
+        c.beginPath()
+        c.moveTo(-v,1+6*j)
+        c.quadraticCurveTo(-5,4+6*j,0,-4+6*j)
+        c.quadraticCurveTo(5,4+6*j,v,1+6*j)
+        c.fill()
+        line(c,-3,4+6*j,3,4+6*j,light,0.8)
+      }
+    } else {
+      const size=11+noise(k+4)*12
+      c.fillRect(-2,0,size,44)
+      for(let j=0;j<4;j++)line(c,0,4+j*5,size-5,4+j*5,light+'66',1)
+    }
+    c.restore()
+  }
+}
+function meadow(c:Pen,w:number,r:Race) {
+  c.fillStyle=gradient(c,0,125,0,244,'#699572','#2e6156','#0c3a37','#062427')
+  c.fillRect(0,128,w,116)
+  for (let k=0;k<Math.ceil(w*0.54);k++){
+    const x=noise(k+35)*w,y=129+noise(k+3)*116
+    const h=(y-119)*0.087
+    line(c,x,y,x+sin(r.t*1.8+x/55)*h*0.5,y-h,k%2?'#9dda9280':'#bcf47a7a',1)
+    if(k%11===0)ellipse(c,{x,y:y-h},1.7,1.2,k%3?'#f0ce8b':'#d1ffdf')
+  }
+  for(let j=0;j<22;j++) {
+    const x=wrap(noise(j)*w+r.t*6,w),y=112+33*sin(j*14+r.t*0.52)
+    halo(c,x,y,2+1.6*cos(j+r.t*1.3),'#f2ff95')
+  }
+}
+
+function fireworks(c:Pen,w:number,t:number,color:string) {
+  if(t>4.6)return
+  for(let j=0;j<5;j++){
+    const age=t-0.35-j*0.48
+    if(age<0||age>2.1)continue
+    const x=w*(0.42+noise(j+7)*0.51), y=36+noise(j+3)*50
+    const tint=j%2?color:'#ffde80'
+    if(age<0.25){
+      const h=y+(1-age*4)*102
+      line(c,x,h,x,h+12,'#fff6c8',1.8)
+      continue
+    }
+    const u=age-0.25, radius=(1-Math.exp(-u*2.9))*43
+    c.save()
+    c.globalAlpha=clamp(1-u/1.85)
+    if(u<0.5)halo(c,x,y,33*(1-u*2),tint)
+    for(let i=0;i<36;i++){
+      const angle=turn*i/36, scale=radius*(0.48+noise(i+41)*0.67)
+      const dx=cos(angle)*scale,dy=sin(angle)*scale
+      const sy=y+u*u*17
+      line(c,x+dx*0.83,sy+dy*0.83-3*u,x+dx,sy+dy,i%4?tint:'#ffffff',1.18)
+      ellipse(c,{x:x+dx,y:sy+dy},1.2,1.2,'#fffbee')
+    }
+    c.restore()
+  }
+}
 function horizon(c: Pen,w: number,r: Race) {
   const fade = clamp(r.age/4)
   const at = (k: number) => lerp(noise(r.previous+k),noise(r.seed+k),fade)
   const prior = palette(r.previous,r.t)
-  const [night,sky,light,ridge,rock] = palette(r.seed,r.t).map((v,i)=>tint(prior[i],v,fade))
+  const daylight=skyAt(r.tips.hour ?? 0)
+  const day=['#155590','#4bb8cf','#fff2b8','#458494','#134154']
+  const dusk=['#3e225d','#d35d67','#ffda86','#a54f64','#492749']
+  const [night,sky,light,ridge,rock] = palette(r.seed,r.t).map((v,i)=>{
+    const base=tint(prior[i],v,fade)
+    return tint(tint(base,day[i],daylight*0.94),dusk[i],daylight*(1-daylight)*3.4)
+  })
   const t=r.distance
   c.fillStyle=gradient(c,0,0,0,157,night,sky,light)
   c.fillRect(0,0,w,160)
   // Stars and a drifting curtain of light. The coinbase output count controls its folds.
   const folds = min(9,r.tips.art?.outputs ?? 3)
+  c.save()
+  c.globalAlpha=1-daylight*0.97
   for(let i=0;i<94;i++){
     const x = wrap(i*163.9 + i*i*0.82-t*(0.9+i%3),w)
     const y = 4+noise(i*41+7)*88
@@ -386,7 +526,9 @@ function horizon(c: Pen,w: number,r: Race) {
     line(c,x-length,y,x+length,y,'#e7ffffaa',0.8)
     if(i%7===0)line(c,x,y-length,x,y+length,'#ffffffbb',0.9)
   }
+  c.restore()
   c.save()
+  c.globalAlpha=1-daylight*0.82
   c.globalCompositeOperation='lighter'
   for(let i=0;i<9;i++){
     c.beginPath()
@@ -416,6 +558,7 @@ function horizon(c: Pen,w: number,r: Race) {
   c.beginPath()
   c.arc(x,y,rad,0,turn)
   c.clip()
+  c.globalAlpha=1-daylight
   const shift=cos(t*0.085 + at(17)*turn)*1.7
   ellipse(c,{x:x+rad*shift,y:y-rad*0.34},rad*0.95,rad*0.97,gradient(c,x,y-rad,x,y+rad,night,sky+'c9'))
   c.restore()
@@ -429,6 +572,7 @@ function horizon(c: Pen,w: number,r: Race) {
   ellipse(c,{x:x+cos(0.24*t)*rad*2.03,y:y-sin(t*0.24+1)*rad},3.1,3.1,'#ffffee')
   // Varying ridges and rock faces. The horizon changes more slowly than the rail.
   for(let j=0;j<3;j++){
+    if(j===2)landscape(c,w,t,r.tips.scenery??0,rock,light)
     const span=49-12*j, speed=11+j*j*10
     const offset=t*speed
     const base=104+j*12
@@ -452,6 +596,7 @@ function horizon(c: Pen,w: number,r: Race) {
   }
   c.fillStyle=gradient(c,0,131,0,244,rock,night,rock,night)
   c.fillRect(0,131,w,113)
+  if(r.tips.finish==='pasture'){ meadow(c,w,r);return }
   // Reflections shimmer underneath the projected moon.
   for(let i=0;i<78;i++){
     const depth=noise(i+10)
@@ -503,21 +648,36 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
   horizon(c,w,r)
   const span = min(w, 1024)
   const scale = min(1,span/658)
-  const pan = 0.018*sin(0.6*r.t) + 0.018*cos(r.t*0.24)
+  const resting=r.tips.finish==='pasture'
+  const champion=typeof r.tips.finish==='number'?r.tips.finish:null
+  const pan = resting ? 0 : 0.018*sin(0.6*r.t) + 0.018*cos(r.t*0.24)
   const count = r.horses.length
   const lanes = min(count, 6)
-  const first = count > lanes ? Math.floor(r.t / 9) * lanes % count : 0
+  const first = count>lanes && champion!==null ? (champion+count-lanes+1)%count : count > lanes ? Math.floor(r.t / 9) * lanes % count : 0
+  if(champion!==null) {
+    fireworks(c,w,r.finishAge,coats[champion%coats.length][0])
+    const x=w-span+span*(0.95-0.82*clamp(r.finishAge/2.55))
+    if(r.finishAge<2.55)for(let i=0;i<20;i++)for(let j=0;j<2;j++){
+      c.fillStyle=(i+j)%2?'#fff6d485':'#0d172e9a'
+      c.fillRect(x-i*0.7+j*6,128+6*i,6,6)
+    }
+  }
   for(let slot=0;slot<lanes;slot++) {
     const i=(slot+first)%count
     const h = r.horses[i]
     const k = (0.80 + 0.218*slot/max(1,lanes-1)) * scale * r.zoom * min(1,3.35/lanes)
     const x = w - span + span*(0.515 + (h.x-0.48)*0.97 + pan)
-    const y = 219 - (lanes-1-slot) * min(49,96/max(1,lanes-1)) + 2*sin(r.t*0.46+i)
+    const y = 219 - (lanes-1-slot) * min(49,96/max(1,lanes-1)) + (resting?0:2*sin(r.t*0.46+i))
     c.save()
     c.translate(x,y)
     c.scale(k,k)
     const color = coats[i % coats.length][0]
     ellipse(c,{x:0,y:1},123,5,'#020612bd')
+    if(resting){
+      runner(c,i,r.t+i*4.33,h.stride,0.15,1,true)
+      c.restore()
+      continue
+    }
     line(c,-210,2,92,2,color+'57',1.5)
     const power = h.effort
     for(let j=0;j<4;j++) {
@@ -540,11 +700,17 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
     const i=(slot+first)%count, h=r.horses[i]
     const k = (0.80 + 0.218*slot/max(1,lanes-1)) * scale * r.zoom * min(1,3.35/lanes)
     const x = w - span + span*(0.515 + (h.x-0.48)*0.97 + pan)-13*k
-    const y = 219 - (lanes-1-slot)*min(49,96/max(1,lanes-1))+2*sin(r.t*0.46+i)-78*k
-    const color=coats[i%coats.length][0], boost=r.tips.field.hit===i
+    const y = 219 - (lanes-1-slot)*min(49,96/max(1,lanes-1))+(resting?0:2*sin(r.t*0.46+i))-78*k
+    const color=coats[i%coats.length][0], boost=champion===i || (!resting && champion===null && r.tips.field.hit===i)
     c.save()
     c.translate(x,y)
     const radius=min(12,max(8,12*k))
+    if (champion===i) {
+      c.save()
+      c.translate(0,-radius-12)
+      shape(c,'M-11 -6 L-5 -1 L0 -9 L5 -1 L11 -6 L8 4 H-8Z','#ffe181','#70501e')
+      c.restore()
+    }
     if (boost) {
       halo(c,0,0,36,color)
       c.beginPath()
