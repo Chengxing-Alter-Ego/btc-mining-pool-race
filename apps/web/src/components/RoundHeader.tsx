@@ -20,9 +20,7 @@ export function Schedule({
 }) {
   const { lobby: directory, demo } = usePlayer()
   const t = useCopy()
-  const lobby = demo
-    ? directory.map((x) => (practice?.event === x.event ? practice : demo.tick(x, now)))
-    : directory
+  const lobby = directory.map((x) => (practice?.event === x.event ? practice : demo.tick(x, now)))
   const [preferred, set] = useState<Filter>('all')
   const filter = preferred === bucket(r) ? preferred : 'all'
   return (
@@ -64,7 +62,7 @@ export function RoundHeader({
   details: () => void
   stale?: boolean
 }) {
-  const { groups, demo } = usePlayer()
+  const { groups } = usePlayer()
   const hit = r.blocks.at(-1)?.hit
   const t = useCopy(),
     planned = r.stage === 'planned',
@@ -104,7 +102,7 @@ export function RoundHeader({
         )}
         <div className="meta">
           {open && (
-            <span className="countdown" title={demo ? t.simulated : undefined}>
+            <span className="countdown" title={t.simulated}>
               <Icon name="clock" size={16} />
               {t.closes} <ClockDigits seconds={seconds} />
             </span>

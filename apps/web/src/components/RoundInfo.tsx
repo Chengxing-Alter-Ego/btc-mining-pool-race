@@ -67,14 +67,14 @@ export function Details({
   close: () => void
   pick: (r: RoundView) => void
 }) {
-  const { lobby, players, groups, mappingBytes, mappingHash, network, demo } = usePlayer()
+  const { lobby, players, groups, mappingBytes, mappingHash, network } = usePlayer()
   const t = useCopy()
   const dest = lobby.find((x) => x.event === r.next)
   const source = lobby.find((x) => x.event === r.previousEvent)
   return (
     <Modal close={close} title={'#' + r.event + ' · ' + eventName(r, t.zh)}>
       <div className="kicker">
-        {network} · {t.stage[r.stage]} · {demo ? t.clock : t.sourceTime} {time(r.now, t.zh)}
+        {network} · {t.stage[r.stage]} · {t.clock} {time(r.now, t.zh)}
       </div>
       <Line label={t.target}>#{num(r.height)}</Line>
       {r.stage === 'planned' ? (

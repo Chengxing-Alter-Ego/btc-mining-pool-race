@@ -17,15 +17,7 @@ export async function loadSource(
   return source
 }
 
-// Only copy navigation state across modes. Never pass through a redirect URL,
-// wallet identity, live action, or the simulated round selected in Playground.
-export function enterPlayground(lang: Language, view = 'arena', race?: number) {
-  const params = new URLSearchParams({ mode: 'playground', lang })
-  if (['trends', 'ranks', 'bets'].includes(view)) params.set('fromView', view)
-  if (race !== undefined && Number.isSafeInteger(race) && race > 0) params.set('fromRace', String(race))
-  return '?' + params
-}
-
+// Keep safe return fields from bookmarked practice links, including older ones.
 export function leavePlayground(search: string, lang: Language) {
   const from = new URLSearchParams(search)
   const params = new URLSearchParams({ lang })

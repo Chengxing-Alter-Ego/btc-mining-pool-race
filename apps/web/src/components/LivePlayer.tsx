@@ -5,7 +5,6 @@ import { copies, CopyContext, useCopy } from '../copy/index.ts'
 import type { Snapshot } from '../data/feed.ts'
 import type { TestnetSource } from '../data/testnet.ts'
 import { formatInt } from '../lib/format.ts'
-import { enterPlayground } from '../lib/mode.ts'
 import { time } from '../lib/names.ts'
 import { useLanguage, useTheme } from '../state.ts'
 import { Horse, Icon } from './ui.tsx'
@@ -21,12 +20,8 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
   useTheme()
   const t = copies[language],
     f = t.feed
-  const params = new URLSearchParams(globalThis.location?.search)
-  const [lookup, setLookup] = useState(params.get('view') === 'bets')
+  const [lookup, setLookup] = useState(() => new URLSearchParams(globalThis.location?.search).get('view') === 'bets')
   const main = source.profile?.mainnet ?? false
-  const href =
-    enterPlayground(language, lookup ? 'bets' : 'arena', Number(params.get('race'))) +
-    (source.profile && source.profile.key !== 'testnet' ? '&network=' + source.profile.key : '')
   const stale = status === 'stale'
   const hasRounds = !!(data?.lobby?.length || data?.rounds?.items.length || data?.plans?.length)
   const title = !data
@@ -56,10 +51,6 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
           </div>
           <div className="tools">
             {data && canWrite(source.profile, stale || status !== 'ready') && <WalletButton />}
-            <a className="sample switch-link" href={href}>
-              <Icon name="play" size={13} />
-              {t.playground}
-            </a>
             <RaceQuestionsEntry />
             <button
               className="lang"
@@ -127,16 +118,11 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
               {data
                 ? !stale && <p>{data.lobby ? f.emptyHint : f.configHint}</p>
                 : status === 'offline' && <p>{t.noRounds}</p>}
-              <p>{t.practiceIntro}</p>
-              <a className="primary switch-link" href={href}>
-                {t.enter}
-                <Icon name="arrow" />
-              </a>
             </div>
           </section>
         )}
       </main>
-          </WalletScope>
+      </WalletScope>
     </CopyContext>
   )
 }

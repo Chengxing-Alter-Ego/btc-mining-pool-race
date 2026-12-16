@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-默认打开 Testnet4，可切换到 [Testnet3](http://127.0.0.1:5173/?network=testnet3&lang=zh-CN)、只读主网和练习场。服务接通后，即使还没有配置 Race 部署，也可以查看 CKB 与 Bitcoin 高度。点击右上角的「练习场」，或直接收藏[中文练习场](http://127.0.0.1:5173/?mode=playground&lang=zh-CN)。进入后才加载样例。退出会返回原网络，练习记录随页面关闭或刷新清空。
+默认打开 Testnet4，可切换到 [Testnet3](http://127.0.0.1:5173/?network=testnet3&lang=zh-CN) 和只读主网。服务接通后，即使还没有配置 Race 部署，也可以查看 CKB 与 Bitcoin 高度。需要离线回放时，可收藏[练习场直链](http://127.0.0.1:5173/?mode=playground&network=testnet3&lang=zh-CN)。练习页与样例只在通过直链进入时加载。退出时返回链接指定的网络，未指定时返回 Testnet4。刷新或离开后练习记录清空。
 
 ## 本地运行
 

@@ -2969,8 +2969,7 @@ footer {
 .offline-mast .brand {
   gap: 8px;
 }
-.offline-mast .sample:hover,
-.mast .switch-link:hover {
+.practice-strip .switch-link:hover {
   color: var(--accent);
 }
 .disconnected {
@@ -3011,11 +3010,6 @@ footer {
   line-height: 1.65;
   color: #c2c8d2;
   margin: 8px 0;
-}
-.offline-copy .primary {
-  width: auto;
-  padding-inline: 24px;
-  margin-top: 18px;
 }
 .practice-strip {
   background: var(--wash);
@@ -3063,10 +3057,6 @@ footer {
   }
   .offline-mast .brand .horse {
     width: 26px;
-  }
-  .offline-mast .sample {
-    padding-inline: 7px;
-    margin-right: 0;
   }
   .practice-strip {
     font-size: 11px;

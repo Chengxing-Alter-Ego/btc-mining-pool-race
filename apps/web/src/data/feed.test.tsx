@@ -107,11 +107,10 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
       '90,072,292.54740994',
       '300.00000001',
       t.zh ? '开局已确认' : 'Opening confirmed',
-      t.playground,
       t.readOnly,
     ])
       expect(view).toContain(key)
-    for (const key of ['12.5%', '#1048', 'data-replay-trigger', 'data-ticket', 'Testnet4', t.virtual])
+    for (const key of ['12.5%', '#1048', 'data-replay-trigger', 'data-ticket', 'Testnet4', t.virtual, t.playground, 'mode=playground'])
       expect(view).not.toContain(key)
   })
   it('distinguishes chain observations without a deployment from an empty configured pool', () => {
@@ -120,7 +119,12 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     expect(view).toContain('839,999')
     expect(view).not.toContain(t.disconnected)
     expect(view).not.toContain(t.feed.lookup)
-    expect(html({ ...live, lobby: [], rounds: { ...page, items: [] } })).toContain(t.feed.empty)
+    const empty = html({ ...live, lobby: [], rounds: { ...page, items: [] } })
+    expect(empty).toContain(t.feed.empty)
+    for (const screen of [view, empty]) {
+      expect(screen).not.toContain('mode=playground')
+      expect(screen).not.toContain(t.playground)
+    }
   })
   it('R-94: shares the race schedule and preserves display IDs beyond JS period precision', () => {
     const past = { ...round, phase: 'ready', outcome: 'refund', fee: '0', settlement: hash('8'), period: '1', event: 12 }

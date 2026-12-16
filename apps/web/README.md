@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-The player opens on Testnet4 by default. Select [Testnet3](http://127.0.0.1:5173/?network=testnet3&lang=en) to use its own feed. It shows the latest CKB and Bitcoin heights even when no Race deployment is configured. Select **Playground** in the header, or bookmark [the practice lobby](http://127.0.0.1:5173/?mode=playground&lang=en). Only an explicit Playground visit loads the examples. Exit to return to the previous network. Reloading or leaving clears the practice session.
+The player opens on Testnet4 by default. Select [Testnet3](http://127.0.0.1:5173/?network=testnet3&lang=en) to use its own feed. The live page shows CKB and Bitcoin heights even without a Race deployment. For an offline replay, bookmark [the practice lobby](http://127.0.0.1:5173/?mode=playground&network=testnet3&lang=en). The practice page and samples load only on a direct visit. The exit link returns to the network in the URL, defaulting to Testnet4. Reloading or leaving clears the practice session.
 
 ## Run locally
 

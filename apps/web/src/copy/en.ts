@@ -11,11 +11,8 @@ export const en = {
   bets: 'My bets',
   sample: 'Sample data',
   playground: 'Playground',
-  enter: 'Enter Playground',
   leave: 'Exit Playground',
   virtual: 'Simulated funds only',
-  practiceIntro:
-    'Choose a payout group, place a simulated bet and step through the draw. No wallet required.',
   practiceStart: 'Place simulated bet',
   practicePreview: 'Play this round or save a preview for later. Your choice only affects this practice run.',
   practiceHint: 'Preview your bet to play through the draw.',
@@ -29,7 +26,6 @@ export const en = {
   yourReturn: 'Your return',
   fixedDraw: 'Each practice event has a fixed result. Change your pick or stake to compare.',
   sampleHistory: 'Sample history',
-  sourceTime: 'Snapshot',
   feed: {
     loading: 'Connecting to the race feed…',
     syncing: 'Syncing CKB history',
@@ -99,7 +95,6 @@ export const en = {
   disconnected: 'Testnet is not connected',
   noRounds: 'No round data is available. Betting and wallet access are disabled.',
   readOnly: 'Read only · Wallet unavailable',
-  display: 'Display',
   preview: 'Preview bet',
   playback: 'Sample replay',
   settings: 'Display & replay',
@@ -117,7 +112,7 @@ export const en = {
   howStart: 'What do I bet on, and can I practice first?',
   startRule: rule(
     '3.1, 4.2',
-    'In Playground, pick a round and a group of Bitcoin payout addresses, then try a bet with simulated CKB. On a configured testnet, check the pool, period, group and minimum stake. Each bet puts its full CKB amount at stake. The minimum is at least 300 test CKB.',
+    'Choose an open round and a horse. Check the pool, period, target Bitcoin height and minimum stake. On testnet the minimum is at least 300 test CKB. You can lose your entire stake.',
   ),
   howLookup: 'Where can I find my bet later?',
   lookupRule: rule(
@@ -449,7 +444,7 @@ export const en = {
   ),
   waitRule: rule(
     '6.3',
-    'If proof is missing at the result deadline, anyone can request a refund. The waiting period starts when that request confirms (two hours in Playground). After it ends, anyone can submit the refund. Valid proof can still settle the round until the refund confirms. Only current stakes are returned. The previous prize stays in the pool.',
+    'If proof is missing at the result deadline, anyone can request a refund. The waiting period starts when that request confirms. After it ends, anyone can submit the refund. Valid proof can still settle the round until the refund confirms. Only current stakes are returned. The previous prize stays in the pool.',
   ),
   missRule: rule(
     '4.8',
@@ -532,11 +527,11 @@ export const en = {
   ),
   operatorRule: rule(
     '5.2, 结-7',
-    'On a winning payout the operator charges the rate set for this pool once on the whole prize, including carry. The Playground example uses 2%. There is no fee on a rollover or refund.',
+    'On a winning payout the operator charges the rate set for this pool once on the whole prize, including carry. There is no fee on a rollover or refund.',
   ),
   collectionRule: rule(
     '4.3, 4.8',
-    'Only the operator can collect your bet. In Playground, betting closes after 60 minutes and sealing can begin 30 minutes later. Check the deadlines for your round. The roster freezes when the seal transaction confirms.',
+    'Only the operator can collect your bet. Check the betting cutoff and earliest seal time for your round. The roster freezes when the seal transaction confirms.',
   ),
   splitExample: rule(
     '5.2, R-131',
