@@ -1,3 +1,4 @@
+import { useWallet } from '../walletContext.ts'
 import { useId, useState } from 'react'
 import { useCopy } from '../copy/index.ts'
 import { formatCkb, ckbValue } from '../lib/format.ts'
@@ -7,6 +8,7 @@ import type { RoundSummary } from '../data/feed.ts'
 
 type Action = { round: RoundSummary; sent: (hash: string) => void } | { point: string } | { lookup: (hash: string) => void }
 export function RaceWallet(props: Action & { profile: SourceConfig }) {
+  const { current, connect } = useWallet()
   const zh = useCopy().zh
   const [busy, wait] = useState(false),
     [status, set] = useState('')
@@ -23,30 +25,21 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
     }
   }
   async function handle() {
+    if (!current) return connect()
     if (busy || !valid) return
     wait(true)
     set('')
     try {
       const wallet = await import('../transactions.ts')
-      if ('lookup' in props) props.lookup(await wallet.account(props.profile))
-      else if ('point' in props) set(await wallet.refund(props.profile, props.point))
+      if ('lookup' in props) props.lookup(await wallet.account(props.profile, current))
+      else if ('point' in props) set(await wallet.refund(props.profile, current, props.point))
       else {
-        const id = await wallet.place(props.profile, props.round, choice, stakeAmount(amount))
+        const id = await wallet.place(props.profile, current, props.round, choice, stakeAmount(amount))
         props.sent(id)
         edit('')
       }
     } catch (err) {
-      set(
-        err instanceof Error && err.message === 'UniSat required'
-          ? zh
-            ? '请在已安装 UniSat 的浏览器中打开，并切换到 Bitcoin ' + props.profile.manifest.network + '。'
-            : 'Open in a browser with UniSat and select the matching Bitcoin testnet.'
-          : err instanceof Error
-            ? err.message
-            : zh
-              ? '钱包连接失败'
-              : 'Wallet unavailable',
-      )
+      set(err instanceof Error ? err.message : zh ? '钱包连接失败' : 'Wallet unavailable')
     } finally {
       wait(false)
     }
@@ -126,18 +119,12 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
           </small>
         </>
       )}
-      <button className="feed-action" disabled={busy || !valid} onClick={() => void handle()}>
-        {'lookup' in props
-          ? zh
-            ? '用 UniSat 查注单'
-            : 'Look up with UniSat'
-          : 'point' in props
-            ? zh
-              ? '取回这笔下注'
-              : 'Refund this bet'
-            : zh
-              ? '在 UniSat 核对并下注'
-              : 'Review bet in UniSat'}
+      {current && round && <small title={current.address}>{current.name} · {current.address.slice(0, 8)}…{current.address.slice(-6)}</small>}
+      <button className="feed-action" disabled={busy || (!!current && !valid)} onClick={() => void handle()}>
+        {!current ? (zh ? '连接钱包' : 'Connect wallet')
+          : 'lookup' in props ? (zh ? '查询我的注单' : 'Find my bets')
+          : 'point' in props ? (zh ? '取回这笔下注' : 'Refund this bet')
+          : zh ? '核对并下注' : 'Review bet'}
       </button>
       {busy && (
         <small role="status">{zh ? '正在核对链上状态，请查看钱包…' : 'Checking the chain and wallet…'}</small>

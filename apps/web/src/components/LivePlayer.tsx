@@ -1,3 +1,5 @@
+import { WalletButton, WalletScope } from './WalletScope.tsx'
+import { canWrite } from '../wallet.ts'
 import { useState, useSyncExternalStore } from 'react'
 import { copies, CopyContext, useCopy } from '../copy/index.ts'
 import type { Snapshot } from '../data/feed.ts'
@@ -43,6 +45,7 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
 
   return (
     <CopyContext value={t}>
+      <WalletScope key={source.profile?.key} profile={source.profile}>
       <header>
         <div className="wrap offline-mast flex spaced">
           <div className="brand flex">
@@ -52,6 +55,7 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
             </span>
           </div>
           <div className="tools">
+            {data && canWrite(source.profile, stale || status !== 'ready') && <WalletButton />}
             <a className="sample switch-link" href={href}>
               <Icon name="play" size={13} />
               {t.playground}
@@ -132,6 +136,7 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
           </section>
         )}
       </main>
+          </WalletScope>
     </CopyContext>
   )
 }

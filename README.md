@@ -51,11 +51,11 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | [Network configuration](docs/deployment.md) | Bitcoin Testnet3 and Testnet4 share CKB testnet. Each has its own manifest, feed profile and index. All three profiles, including mainnet, support offline checks. The [Testnet3 v4 runbook](docs/testnet3-runbook.md) includes a verified code cell and seven-pool profile. See [transactions for eight completed periods](https://github.com/EthanYuan/btc-mining-pool-race/issues/45). |
 | Operator and observers | [SQLite feed](apps/race-feed/README.md), policy-driven pool checks and an [independent omission report](tools/omission-report/README.md). |
 | Player time | Opening, closing and refund times use the browser time zone with its UTC offset. |
-| [Blockrace](apps/web/README.md) | Testnet3, Testnet4, read-only mainnet and isolated Playground. UniSat transactions require a configured testnet. |
+| [Blockrace](apps/web/README.md) | Testnet3, Testnet4, read-only mainnet and isolated Playground. The CCC wallet picker is available on configured testnets. |
 | Schedule | Practice and live races share filters, search and navigation. The feed stores event numbers. Pool letters follow watch order. Receipts retain the on-chain pool ID and period. Unplanned races are numbered by opening height. Live events stay together in a responsive six-column grid. Other events are paged. |
 | Bet receipts | Follow submissions into the roster by pool, period and Bet output. The ticket checks the Bitcoin commitment window before prompting the wallet. |
 | Track | Bitcoin block hashes and coinbase data shape the chase and scenery. CKB advances illuminate the rail. The track continues across selections, supports fullscreen, pause and reduced motion, and has no bearing on payouts. |
-| Live tickets | Show available rounds first, distinguish full and closed rosters, share a pool and period link and check the stake before opening UniSat. |
+| Live tickets | Show available rounds first, distinguish full and closed rosters, share a pool and period link and check the stake before signing with the connected wallet. |
 | Player Q&A | Open Q&A in the header in Playground or on a network to check roster inclusion, results, payouts, carry and refunds. |
 
 ## Contract checks

@@ -1,54 +1,48 @@
 import { ccc } from '@ckb-ccc/core'
-import { UniSat } from '@ckb-ccc/uni-sat'
 import * as race from '../../../race-sdk/dist/index.js'
 import testnet4 from '../../../config/feed.example.json'
 import testnet3 from '../../../config/feed.testnet3.example.json'
 import type { SourceConfig } from './data/networks.ts'
 import type { RoundSummary } from './data/feed.ts'
-import { canWrite, checkWalletNetwork } from './wallet.ts'
+import { assertAccount, canWrite, type Connected } from './wallet.ts'
 
-type Provider = ConstructorParameters<typeof UniSat.Signer>[1]
-async function session(source: SourceConfig) {
+async function session(source: SourceConfig, wallet: Connected) {
   const profile = source.key === 'testnet3' ? testnet3 : testnet4
   if (!canWrite(source, false) || source.manifest.network !== profile.network)
     throw Error('Expected a configured testnet')
-  const provider = (window as Window & { unisat?: Provider }).unisat
-  if (!provider?.getChain) throw Error('UniSat required')
-  const client = new ccc.ClientPublicTestnet({ url: profile.ckbRpc, fallbacks: [] })
+  const { signer } = wallet
+  const client = signer.client
   const btc = new race.BitcoinSource(profile.bitcoinApi)
   const network = async () => {
-    const chain = checkWalletNetwork(source, (await provider.getChain?.())?.enum)
     const d = await race.verifyNetwork(source.manifest as race.Manifest, client, btc)
-    return { chain, d }
+    const lock = await assertAccount(source, wallet)
+    return { d, lock }
   }
-  const { chain, d } = await network()
-  const signer = new UniSat.Signer(client, provider, undefined, chain)
-  await signer.connect()
-  const lock = (await signer.getRecommendedAddressObj()).script
+  const { d, lock } = await network()
   async function submit(tx: ccc.Transaction, live: ccc.OutPoint) {
     await network()
     const signed = await race.signChecked(tx, signer, 1000000n)
     await network()
-    if (!(await signer.getRecommendedAddressObj()).script.eq(lock)) throw Error('Wallet account changed')
     await race.loadBorn(client, live)
+    await assertAccount(source, wallet)
     const id = await client.sendTransaction(signed, 'passthrough')
     if (id !== signed.hash()) throw Error('Unexpected transaction id')
     return id
   }
   return { d, client, lock, submit, btc }
 }
-export async function account(source: SourceConfig) {
-  return (await session(source)).lock.hash()
+export async function account(source: SourceConfig, wallet: Connected) {
+  return (await session(source, wallet)).lock.hash()
 }
-export async function refund(source: SourceConfig, point: string) {
-  const { d, client, lock, submit } = await session(source)
+export async function refund(source: SourceConfig, wallet: Connected, point: string) {
+  const { d, client, lock, submit } = await session(source, wallet)
   const { cell } = await race.loadBorn(client, race.parsePoint(point))
   const tx = race.refundBet(d, cell)
   if (!tx.outputs[0].lock.eq(lock)) throw Error('Not your payout lock')
   return submit(tx, cell.outPoint)
 }
-export async function place(source: SourceConfig, r: RoundSummary, choice: number, stake: bigint) {
-  const { d, client, lock, btc, submit } = await session(source)
+export async function place(source: SourceConfig, wallet: Connected, r: RoundSummary, choice: number, stake: bigint) {
+  const { d, client, lock, btc, submit } = await session(source, wallet)
   if (!r.openingRef || !r.mappingBytes || !r.termsHash) throw Error('Incomplete opening')
   const [current, opening, tip, bitcoinHeight, standard] = await Promise.all([
     race.loadBorn(client, race.parsePoint(r.roundRef)),

@@ -32,3 +32,28 @@ export function entryFits(
 ) {
   return tip !== null && lead !== undefined && tip + Math.ceil((seal - now) / 600) + 1 <= target - lead
 }
+type WalletKind = { type: string; network?: string }
+export function acceptsSigner(profile: SourceConfig, signer: WalletKind) {
+  if (!canWrite(profile, false)) return false
+  if (signer.type === 'BTC') {
+    return profile.manifest.network === 'Testnet3'
+      ? signer.network === 'btcTestnet'
+      : signer.network === 'btcTestnet4' || signer.network === 'Testnet4'
+  }
+  if (signer.type === 'Doge') return signer.network === 'dogeTestnet'
+  return ['CKB', 'EVM', 'Nostr'].includes(signer.type)
+}
+
+export type Connected = {
+  signer: import('@ckb-ccc/core').ccc.Signer
+  lockHash: string
+  active: () => boolean
+}
+export async function assertAccount(profile: SourceConfig, account: Connected) {
+  const { signer, active, lockHash } = account
+  if (!active() || !acceptsSigner(profile, signer) || signer.client.addressPrefix !== 'ckt' ||
+      !(await signer.isConnected())) throw Error('Reconnect a compatible testnet wallet')
+  const { script } = await signer.getRecommendedAddressObj()
+  if (!active() || script.hash() !== lockHash) throw Error('Wallet account changed')
+  return script
+}
