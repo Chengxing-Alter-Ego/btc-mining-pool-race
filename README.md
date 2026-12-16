@@ -6,7 +6,19 @@ English | [简体中文](README.zh-CN.md)
 
 Predict which registered payout group will receive at least 90% of the positive coinbase output total at Bitcoin height H. Only that block counts. Labels are informational. The registered scripts determine the result.
 
-> **Testnet PoC.** The VM, SDK and player can be checked locally. No Race contract is registered. Mainnet is for observation only.
+> **Testnet PoC.** The [recorded v4 deployment](docs/testnet3-runbook.md) runs on CKB testnet and Bitcoin Testnet3. Default builds use empty manifests. Mainnet is read-only.
+
+## Start the operator
+
+For a new pool, follow the [SDK guide](race-sdk/README.md) to build a map, open a period and retain receipts. To renew a Ready pool you control, run `make setup`, `make preflight` and `node tools/race-operator/setup.mjs` from the repository root. Prepare isolated state and credentials using the [operator guide](tools/race-operator/README.md). Run `--init` only on first import.
+
+```bash
+ROOT="$PWD"
+cd "$HOME/.local/state/race-testnet3" || exit 1
+node "$ROOT/tools/race-operator/start.mjs" --check
+```
+
+After checking the output, use the same entry point with `--run-testnet3` to sign and broadcast. The [five test players](tools/race-npc/README.md) are optional and disabled by default. See the [settlement report](https://github.com/EthanYuan/btc-mining-pool-race/issues/45) and [browser wallet results](https://github.com/EthanYuan/btc-mining-pool-race/issues/45#issuecomment-7767678599).
 
 ## How a round works
 
@@ -56,6 +68,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | Race results | Each payout names the winning horse and shows the paid amount from the settlement outputs. Refunded horses rest. The connected testnet address shows its available CKB. Tickets are rechecked after signing. |
 | Target block | The provisional Bitcoin observation shows the 90% threshold in satoshis and how far a single leading horse fell short. |
 | [Blockrace](apps/web/README.md) | Testnet3, Testnet4, read-only mainnet and isolated Playground. The CCC wallet picker accepts fee-rate wrappers of the configured testnet client and verifies the selected account. |
+| [Operator](tools/race-operator/README.md) and [test players](tools/race-npc/README.md) | Stagger Testnet3 renewals, collect, seal, commit and settle. Test players and free faucet requests are opt-in. |
 | Schedule | Practice and live races share filters, search and navigation. The feed stores event numbers. Pool letters follow watch order. Receipts retain the on-chain pool ID and period. Unplanned races are numbered by opening height. Live events stay together in a responsive six-column grid. Other events are paged. |
 | Bet receipts | Follow submissions into the roster by pool, period and Bet output. The ticket checks the Bitcoin commitment window before prompting the wallet. |
 | Track | Bitcoin block hashes and coinbase data shape the chase and scenery. CKB advances illuminate the rail. The track continues across selections, supports fullscreen, pause and reduced motion, and has no bearing on payouts. |
@@ -86,6 +99,8 @@ The contract, its Molecule schema and VM integration tests are in `contracts/rac
 contracts/race/      The contract; data definitions live here to begin with
 crates/race-judge/   Pool mapping, target block judging and reference payouts
 race-sdk/            CCC transaction builders, operator and settlement CLI
+tools/race-operator/ Testnet3 worker and separate read-only mainnet check
+tools/race-npc/      React player and CCC test signer
 apps/                Read-only feed and player page
 deployments/         Deployment info: networks, contract addresses, SPV instance
 ```

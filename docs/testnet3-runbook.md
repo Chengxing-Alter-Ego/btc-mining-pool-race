@@ -2,7 +2,9 @@ English | [简体中文](testnet3-runbook.zh-CN.md)
 
 # Running the recorded Testnet3 deployment
 
-The [v4 manifest](../deployments/testnet3-v4/testnet3.json) identifies a real CKB testnet code cell. The [feed profile](../deployments/testnet3-v4/feed.testnet3.json) follows seven pools from the first opening. The [operator profile](../deployments/testnet3-v4/operator.testnet3.json) records the first round defaults. Each later period has its own on-chain terms. The default manifests remain unconfigured for offline builds.
+[Start the operator](../tools/race-operator/README.md) · [Configure five test players](../tools/race-npc/README.md) · [Wallet checks](https://github.com/EthanYuan/btc-mining-pool-race/issues/45#issuecomment-7767678599)
+
+The [v4 manifest](../deployments/testnet3-v4/testnet3.json) identifies a real CKB testnet code cell. The [feed profile](../deployments/testnet3-v4/feed.testnet3.json) follows 13 pools (A through M) from the first opening. The [operator profile](../deployments/testnet3-v4/operator.testnet3.json) records the first round defaults. Each later period has its own on-chain terms. The default manifests remain unconfigured for offline builds.
 
 ## Verify the contract
 
@@ -71,6 +73,8 @@ The feed indexes confirmed CKB outputs and groups records by pool ID and period.
 The deployment assigns event numbers for cross-pool lookup. Preserve reservations and existing numbers on rebuild. New unreserved entries use opening height, then pool ID and numeric period as tie breakers. Before switching profiles, compare the pool, period and opening outpoint of each historical event.
 
 ## Test evidence
+
+The [settlement report](https://github.com/EthanYuan/btc-mining-pool-race/issues/45) covers 80 bets in 15 completed periods. The first eight periods are detailed below. See the [wallet checks](https://github.com/EthanYuan/btc-mining-pool-race/issues/45#issuecomment-7767678599) for MetaMask and JoyID signatures and roster inclusion.
 
 The [checkpoint for eight completed periods](https://github.com/EthanYuan/btc-mining-pool-race/issues/45) links all 45 bets with the opening, collection, commitment and payment transactions for each case. The 19,700 test CKB staked funded 10,094 CKB in prizes, 9,400 CKB in returns and 206 CKB in operator fees.
 

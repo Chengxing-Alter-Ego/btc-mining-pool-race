@@ -2,6 +2,8 @@
 
 [English](README.md)
 
+[启动常驻主办方](../tools/race-operator/README.zh-CN.md) · [配置五个测试玩家](../tools/race-npc/README.zh-CN.md) · [钱包验收](https://github.com/EthanYuan/btc-mining-pool-race/issues/45#issuecomment-7767678599)
+
 在仓库根目录执行 `make setup` 和 `make preflight`。这套 TypeScript SDK 可供 Node.js 和浏览器调用。[一期交易示例](test/round.mjs)通过 CCC 构造交易，[VM 对照程序](vm-check.mjs)直接读取 Rust VM 测试的输入、输出和证明，核对六种结算情况。[主办方测试](test/operator.mjs)覆盖历史缺失、待确认、时限和重组。
 
 ## 读取网络

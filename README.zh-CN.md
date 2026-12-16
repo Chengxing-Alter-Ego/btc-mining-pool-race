@@ -6,7 +6,19 @@
 
 猜哪个登记收款组会在 Bitcoin 指定高度 H 收到正数 coinbase 输出总额的至少九成。只看这一块。名字和标签只作参考，实际收款脚本决定结果。
 
-> **测试网 PoC。** 合约、SDK 和玩家页面可在本地验收。尚未登记 Race 合约，主网仅供观察。
+> **测试网 PoC。** [CKB 测试网与 BTC Testnet3 的 v4 部署](docs/testnet3-runbook.zh-CN.md)已有链上记录。默认构建使用空白清单。主网只读。
+
+## 启动主办方
+
+首次开池按 [SDK 手册](race-sdk/README.zh-CN.md)准备映射、开局并保存回执。续开自己控制的 Ready 池时，先在仓库根目录运行 `make setup`、`make preflight` 和 `node tools/race-operator/setup.mjs`。按[主办方启动指南](tools/race-operator/README.zh-CN.md)准备独立状态目录和凭据。仅在首次导入时运行 `--init`。
+
+```bash
+ROOT="$PWD"
+cd "$HOME/.local/state/race-testnet3" || exit 1
+node "$ROOT/tools/race-operator/start.mjs" --check
+```
+
+检查通过后，用同一路径的 `--run-testnet3` 启动签名和广播。可选的[五个测试玩家](tools/race-npc/README.zh-CN.md)默认关闭。查阅[阶段报告](https://github.com/EthanYuan/btc-mining-pool-race/issues/45)和[真实钱包记录](https://github.com/EthanYuan/btc-mining-pool-race/issues/45#issuecomment-7767678599)。
 
 ## 一期如何进行
 
@@ -56,6 +68,7 @@ H 没有命中候选时，退本期下注，历史奖金保留。证明无效或
 | 赛果 | 根据分奖交易的到账输出展示冠军马、中奖注数与金额。退款后赛马回到草场。网页显示当前地址可用的测试 CKB，签名返回后再次检查下注窗口。 |
 | 目标块 | 按聪显示 90% 的命中门槛。若收款最多的马只有一匹且未命中，显示它还差多少聪。 |
 | [Blockrace](apps/web/README.zh-CN.md) | Testnet3、Testnet4、只读主网及独立练习场。通过 CCC 选择钱包，识别指定测试网客户端的手续费包装器并核对所选账户。 |
+| [主办方](tools/race-operator/README.zh-CN.md)与[测试玩家](tools/race-npc/README.zh-CN.md) | 在 Testnet3 轮流续开、归集、封盘、提交承诺和结算。按需启用测试玩家及免费测试币申请。 |
 | 赛程 | 练习场与实网共用场次筛选、搜索和切换。服务保存场次号，池号按监听清单顺序显示。交易与回执仍按链上奖池 ID 和期号核对。 未预告的场次按开局高度编号。进行中的场次集中展示，桌面每排六场，窄屏自动换行。其余场次可翻页查看。 |
 | 下注回执 | 用奖池、期号和下注输出来核对是否入围。页面在调用钱包前检查 Bitcoin 承诺时间是否充足。 |
 | 赛道 | 最新 BTC 区块哈希和 coinbase 数据决定追赶节奏与景色。CKB 新块触发光带。赛道支持全屏、暂停、减少动态效果，切换场次时连续播放。动画与开奖结果无关。 |
@@ -86,6 +99,8 @@ PoC 测试构建将合约手续费硬上限设为 1,000,000 shannon（0.01 CKB�
 contracts/race/      合约，数据定义先放在里面
 crates/race-judge/   矿池映射、指定高度判定和分奖参考计算
 race-sdk/            CCC 交易构造、运营和结算命令行
+tools/race-operator/ Testnet3 常驻主办方与独立主网配置检查
+tools/race-npc/      React 表单和 CCC 测试签名器
 apps/                只读服务与玩家页面
 deployments/         部署信息：网络、合约地址、SPV 实例
 ```

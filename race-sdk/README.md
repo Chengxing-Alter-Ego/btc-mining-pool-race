@@ -2,6 +2,8 @@
 
 [简体中文](README.zh-CN.md)
 
+[Start the operator](../tools/race-operator/README.md) · [Configure five test players](../tools/race-npc/README.md) · [Wallet checks](https://github.com/EthanYuan/btc-mining-pool-race/issues/45#issuecomment-7767678599)
+
 Run `make setup` and `make preflight` in the repository root. The SDK is a local TypeScript package for Node.js and browsers. The [round tests](test/round.mjs) build transactions with CCC. [The VM comparison](vm-check.mjs) uses inputs, outputs and proofs from the Rust VM tests for six settlement cases. The [operator tests](test/operator.mjs) cover missing history, pending transactions, timing and reorgs.
 
 ## Read a network

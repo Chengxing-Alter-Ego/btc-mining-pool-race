@@ -10,6 +10,7 @@ check:
 	python3 scripts/contracts.py --lint
 	RACE_VM_CASES="$(CURDIR)/build/vm-cases" RACE_CONTRACT_ELF="$$(realpath -- "$(BUILD_DIR)/$(TARGET)/release/mining-pool-race")" cargo test --locked --offline --workspace
 	$(MAKE) -C tools/omission-report check
+	node --test tools/race-operator/*.test.mjs tools/race-npc/*.test.mjs
 	npm test --prefix race-sdk
 	node race-sdk/vm-check.mjs build/vm-cases
 	$(MAKE) -C apps/web check

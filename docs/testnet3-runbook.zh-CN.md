@@ -2,7 +2,9 @@
 
 # 运行已登记的 Testnet3 部署
 
-[v4 清单](../deployments/testnet3-v4/testnet3.json) 指向真实 CKB 测试网代码输出。[只读服务配置](../deployments/testnet3-v4/feed.testnet3.json) 从首次开局开始观察七个池。[主办方配置](../deployments/testnet3-v4/operator.testnet3.json) 记录首期默认参数，后续每期以链上条款为准。离线构建仍使用未配置的默认清单。
+[启动常驻主办方](../tools/race-operator/README.zh-CN.md) · [配置五个测试玩家](../tools/race-npc/README.zh-CN.md) · [钱包验收](https://github.com/EthanYuan/btc-mining-pool-race/issues/45#issuecomment-7767678599)
+
+[v4 清单](../deployments/testnet3-v4/testnet3.json) 指向真实 CKB 测试网代码输出。[只读服务配置](../deployments/testnet3-v4/feed.testnet3.json) 从首次开局开始观察 A 至 M 共 13 个池。[主办方配置](../deployments/testnet3-v4/operator.testnet3.json) 记录首期默认参数，后续每期以链上条款为准。离线构建仍使用未配置的默认清单。
 
 ## 验证合约
 
@@ -72,9 +74,11 @@ npm run dev --prefix "$stage/apps/web"
 
 ## 测试证据
 
+[阶段报告](https://github.com/EthanYuan/btc-mining-pool-race/issues/45)汇总 15 场已结束的测试，共 80 笔下注。下方列出最初八场的明细。MetaMask 和 JoyID 的签名与入围另见[钱包验收](https://github.com/EthanYuan/btc-mining-pool-race/issues/45#issuecomment-7767678599)。
+
 [八场已结束的测试报告](https://github.com/EthanYuan/btc-mining-pool-race/issues/45) 包含 45 笔下注，以及按场次列出的开局、归集、承诺和最终支付。合计下注 19,700 测试 CKB，其中 10,094 用于分奖，9,400 退还玩家，206 为主办方费用。
 
-七个池的首期分别有五名测试用户参加。开放池还由同五名用户通过 React 组件、CCC UniSat 适配器与本地测试签名提供程序提交五笔。公网浏览器读到十笔、四组、4,200 CKB。未验证真实扩展的确认弹窗。签名与公网数据服务独立运行。
+七个池的首期分别有五名测试用户参加。开放池还由同五名用户通过 React 组件、CCC UniSat 适配器与本地测试签名提供程序提交五笔。公网浏览器读到十笔、四组、4,200 CKB。这组自动测试使用本地签名器。签名与公网数据服务独立运行。
 
 - [页面下注](https://pudge.explorer.nervos.org/transaction/0xa0764d99489bb0fa37564004d393b72020e3cc07876da97af447e35a2e137ec6)与[归集](https://pudge.explorer.nervos.org/transaction/0x94613d7886b90a39479243d3b99bfc953113470783911fd4cdd190d51b765d31)。
 - [早到者入围并退回被挤出者注额](https://pudge.explorer.nervos.org/transaction/0x17e139ec8d09c487c882ee528ead5cef51a97e19f72e23e92095320d234842ca)与[剩余四笔超时退款](https://pudge.explorer.nervos.org/transaction/0x93c468d66fb86e9c193f4a00b5bf516b823bedcff99fab1cba1a0e185f8ee45a)。
