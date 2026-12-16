@@ -51,6 +51,7 @@ H 没有命中候选时，退本期下注，历史奖金保留。证明无效或
 | [网络配置](docs/deployment.zh-CN.md) | Bitcoin Testnet3 和 Testnet4 共用 CKB 测试网，各自使用独立清单、只读服务配置和索引。两张测试网和主网均可离线检查。[Testnet3 v4 手册](docs/testnet3-runbook.zh-CN.md)提供已核实的代码输出与七池配置。[八场测试报告](https://github.com/EthanYuan/btc-mining-pool-race/issues/45)列出逐笔交易。 |
 | 主办方与观察者 | [SQLite 只读服务](apps/race-feed/README.zh-CN.md)、按池核对与执行，以及[独立漏单报告](tools/omission-report/README.zh-CN.md)。 |
 | 页面时间 | 开局、截止与退款时间跟随浏览器时区，并标明当地偏移量。 |
+| 本场战况 | 每匹马对应赛前登记的一组脚本。战况显示已入围注额占比，注单逐笔显示金额、入围、分奖和退款状态。 |
 | [Blockrace](apps/web/README.zh-CN.md) | Testnet3、Testnet4、只读主网及独立练习场。在已登记部署的测试网上通过 CCC 选择钱包。 |
 | 赛程 | 练习场与实网共用场次筛选、搜索和切换。服务保存场次号，池号按监听清单顺序显示。交易与回执仍按链上奖池 ID 和期号核对。 未预告的场次按开局高度编号。进行中的场次集中展示，桌面每排六场，窄屏自动换行。其余场次可翻页查看。 |
 | 下注回执 | 用奖池、期号和下注输出来核对是否入围。页面在调用钱包前检查 Bitcoin 承诺时间是否充足。 |

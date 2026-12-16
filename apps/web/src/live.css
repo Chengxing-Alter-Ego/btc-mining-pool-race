@@ -44,9 +44,6 @@
 .feed-action:hover {
   border-color: currentColor;
 }
-.live-player .strip {
-  grid-auto-columns: minmax(min(205px, 76vw), max-content);
-}
 .live-player .room {
   gap: 10px;
 }
@@ -386,3 +383,48 @@
 .wallet-badge details[open] { flex-basis:100%; }
 .wallet-notice { position:fixed; z-index:1001; top:12px; left:50%; transform:translateX(-50%); border-radius:10px; background:var(--panel); border:1px solid var(--line); padding:15px; color:var(--text) }
 @media(max-width:900px){.offline-mast,.offline-mast .tools{flex-wrap:wrap; height:auto; padding-block:6px}.offline-mast .tools{max-width:100%}}
+
+.book-title,.book-slip,.runner-share,.silk,.support {display:grid;align-items:center}
+.book-title {display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.book-title h2 {margin:0}
+.book-title .admitted {font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.book-title .admitted strong {font-size:28px;color:var(--accent)}
+.field-shares {margin:16px 0 24px;display:grid;gap:10px}
+.runner-share {grid-template-columns:32px minmax(62px, auto) 1fr 60px minmax(96px,auto);gap:4px 10px}
+.runner-share b, .book-slip>div>b {font-size:15px}
+.silk {place-items:center;font-size:16px;line-height:1;width:31px;height:29px;font-weight:900;font-style:italic;
+  border-radius:4px 12px 4px 8px;color:#0a1015;background:linear-gradient(125deg,var(--silk) 62%,#ffffffa8 63% 68%,var(--silk) 69%) var(--silk)}
+.support {height:9px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--silk) 8%,var(--base));transform:skewX(-12deg)}
+.support i {height:100%;background:repeating-linear-gradient(110deg,transparent 0 12px,#10111336 12px 14px) var(--silk);transition:width .6s}
+.runner-share .percent,.runner-share strong{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.runner-share .percent {color:var(--silk)}
+.runner-share details{grid-column:2/-1}
+.runner-share summary,.race-chain summary {display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);cursor:pointer}
+.runner-share summary:hover,.race-chain summary:hover {color:var(--text)}
+.book-slip {grid-template-columns:32px 1fr 1fr minmax(110px,1.3fr) auto;gap:7px 12px;border-top:1px solid var(--line);padding:14px 0;font-size:14px;overflow-wrap:anywhere}
+.book-slip small, .book-slip a {display:block;font-size:12px;color:var(--muted)}
+.book-slip .book-state {text-align:right}
+.book-slip .book-state b {font-size:13px;font-weight:600}
+.book-slip small {font-variant-numeric:tabular-nums}
+.book-slip strong {font-variant-numeric:tabular-nums;color:var(--text)}
+.book-slip em,.book-slip[data-state="won"] .book-state b,.book-slip .book-state a,.book-slip a:hover {color:var(--accent)}
+.book-slip[data-mine="true"] {background:var(--wash);padding-inline:9px;border-left:3px solid var(--accent)}
+.book-slip em {font-size:11px;margin-inline-start:8px;font-style:normal}
+.book-slip .feed-panel {grid-column:2/-1;margin:0}
+.slip-title {border-top:1px solid var(--line);padding-top:20px}
+.race-chain {padding-top:12px;margin-top:15px;border-top:1px solid var(--line)}
+.race-chain small {display:block;margin-top:12px}
+.race-chain summary {font-size:14px}
+.live-ticket .pick-list {max-height:none}
+.live-ticket .pick-list button {border-left:3px solid var(--silk)}
+.live-ticket .pick-list button[aria-pressed=true] {border-color:var(--silk);background:color-mix(in srgb,var(--silk) 8%,var(--base))}
+.offline-mast .connect-wallet {color:#101508}
+.live-player .schedule-grid {display:grid;grid-auto-flow:row;overflow:visible}
+@media (max-width:680px) {
+  .book-slip {grid-template-columns:32px 1fr auto;gap:6px 10px}
+  .book-slip .book-state {grid-column:2;text-align:left}
+  .book-slip .ticket-link {text-align:right}
+  .runner-share {grid-template-columns:30px 1fr auto auto;gap:5px 8px}
+  .runner-share .support {grid-column:2/-1;grid-row:2}
+  .runner-share strong,.runner-share .percent {font-size:12px}
+}

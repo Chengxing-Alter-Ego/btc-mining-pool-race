@@ -85,6 +85,18 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
       <App source={{ ...createTestnet(), getSnapshot: () => ({ data, status: data.status }) }} />,
     )
   }
+  it('R-94: one ticket board, plain opening status and a distinct CKB testnet label', () => {
+    const view = html({ ...live, network:'Testnet3' })
+    expect(view).toContain('CKB Testnet')
+    expect(view).toContain('class="race-book')
+    expect(view).toContain(t.zh ? '开局已确认' : 'Opening confirmed')
+    expect(view).not.toContain('30 / 24')
+    expect(view).not.toContain('本期输出')
+    expect(view).not.toContain('收款组')
+    const waiting = { ...round, openingConfirmed:false, openingConfirmations:20 }
+    expect(html({ ...live, lobby:[waiting], rounds:{ ...page, items:[waiting] } }))
+      .toContain(t.zh ? '还差 4 个 CKB 确认' : '4 more CKB confirmations')
+  })
   it('R-94: renders the actual groups, opening depth, full period and integer shannons', () => {
     const view = html(live)
     for (const key of [
@@ -94,7 +106,7 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
       'Second',
       '90,072,292.54740994',
       '300.00000001',
-      '30 / 24',
+      t.zh ? '开局已确认' : 'Opening confirmed',
       t.playground,
       t.readOnly,
     ])

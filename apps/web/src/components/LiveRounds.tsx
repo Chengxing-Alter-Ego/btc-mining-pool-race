@@ -1,3 +1,5 @@
+import { useWallet } from '../walletContext.ts'
+import { confirmationText, silk } from '../lib/runners.ts'
 import { entryFits } from '../wallet.ts'
 import { SubmittedBets } from './SubmittedBets.tsx'
 import { RaceWallet } from './RaceWallet.tsx'
@@ -301,7 +303,7 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
             )}
             <span><Icon name="block" size={16} />{t.target} <b>#{formatInt(item.height)}</b></span>
             {r && (
-              <span>{active ? (t.zh ? '剩余名额' : 'Seats left') : t.roster}{' '}
+              <span>{active ? (t.zh ? '剩余名额' : 'Seats left') : (t.zh ? '已入围' : 'Admitted')}{' '}
                 <b>{active ? Math.max(0, r.terms.maxBets - r.count) : r.count} / {r.terms.maxBets}</b>
               </span>
             )}
@@ -316,7 +318,7 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
             {r && (
               <>
                 <p>{t.carried} {formatCkb(r.carry)} · {t.fresh} {formatCkb(r.fresh)}</p>
-                <p>{t.roster} {r.count} / {r.terms.maxBets}</p>
+                <p>{(t.zh ? '已入围' : 'Admitted')} {r.count} / {r.terms.maxBets}</p>
                 <p>{t.deadline} <time dateTime={new Date(r.terms.betDeadline * 1000).toISOString()} title={new Date(r.terms.betDeadline * 1000).toUTCString()}>{time(r.terms.betDeadline, t.zh)}</time></p>
                 {active && <p>{t.zh ? '页面提前 60 秒停止提交，给交易确认留出时间。' : 'Submission closes 60 seconds early to allow for confirmation.'}</p>}
                 {r.openingRef && <><b>{t.zh ? '开局输出' : 'Opening output'}</b><code>{r.openingRef}</code></>}
@@ -348,19 +350,19 @@ function Round({
 }) {
   const t = useCopy(),
     f = t.feed
-  const [expanded, expand] = useState(false)
-  const [tickets, showTickets] = useState(false)
-  const roster = useRead(expanded || hashes.length ? r.roundRef : null, data, async (signal) =>
+  const roster = useRead(hashes.length ? r.roundRef : null, data, async (signal) =>
     readRoster(await source.get('round?' + roundQuery(r), signal), r),
   )
   const finished = r.outcome !== 'waiting'
+  const missedBeforeSeal = !finished && r.phase === 'open' && !stale && data.bitcoin.status === 'ready' &&
+    data.bitcoin.height !== null && r.terms.leadBlocks !== undefined && data.bitcoin.height >= r.height - r.terms.leadBlocks
   return (
     <>
       <div className="round-trace" role="status">
         <b>{state}</b>
         <span>
           {eventName({ pool: poolCode(r.pool, data.pools), period: r.period }, t.zh)} · {formatCkb(r.fresh + r.carry)} ·{' '}
-          {t.roster} {r.count}/{r.terms.maxBets}
+          {(t.zh ? '已入围' : 'Admitted')} {r.count}/{r.terms.maxBets}
         </span>
         <a
           href={
@@ -372,58 +374,44 @@ function Round({
           target="_blank"
           rel="noopener noreferrer"
         >
-          {f.opening} · {short(r.roundRef.split(':')[0], 7)} ↗
+          {t.zh ? '查看链上交易' : 'View transaction'} ↗
         </a>
       </div>
       <div className="arena-grid">
         <div className="live-stack">
-          <section className="panel feed-panel">
-            <h2>{f.scripts}</h2>
-            {r.groups.map((group, i) => (
-              <div key={i} className="feed-group" data-index={i % 4}>
-                <div className="feed-pair">
-                  <b>
-                    {f.option} {i + 1}
-                  </b>
-                  <strong>{formatCkb(r.stakes[i])}</strong>
-                </div>
-                {group.scripts.map((s) => (
-                  <code key={s}>{s}</code>
-                ))}
-                <small>{group.name}</small>
+          <section className="race-book panel feed-panel" aria-label={f.list}>
+            <div className="book-title">
+              <div>
+                <small>{t.zh ? '已入围注额占比' : 'Share of admitted stakes'}</small>
+                <h2>{t.zh ? '本场战况' : 'Race card'}</h2>
               </div>
-            ))}
+              <div className="admitted"><strong>{r.count}</strong> / {r.terms.maxBets} {t.zh ? '注入围' : 'admitted'}</div>
+            </div>
+            <div className="field-shares">
+              {r.groups.map((group, i) => {
+                const value = r.stakes[i]
+                const width = formatShare(value, r.fresh)
+                return (
+                  <div key={i} className="runner-share" data-index={i % 4}>
+                    <span className="silk">{i+1}</span>
+                    <b>{silk(i, t.zh)}</b>
+                    <span className="support"><i style={{width: value ? width : '0%'}} /></span>
+                    <span className="percent">{width}</span>
+                    <strong>{formatCkb(value)}</strong>
+                    <details>
+                      <summary>{group.name || (t.zh ? '矿池脚本' : 'Payout scripts')} <Icon name="down" size={13} /></summary>
+                      {group.scripts.map(s => <code key={s}>{s}</code>)}
+                    </details>
+                  </div>
+                )
+              })}
+            </div>
+            <div className="book-title slip-title">
+              <h2>{f.list}</h2>
+              <small>{t.zh ? '按上链记录 · 每注可查交易' : 'On-chain tickets · links to transactions'}</small>
+            </div>
+            <BetList stale={stale} key={roundId(r)} source={source} data={data} scope={r} />
           </section>
-          <details className="panel feed-panel" onToggle={(e) => expand(e.currentTarget.open)}>
-            <summary>
-              {t.roster} · {r.count} <Icon name="down" size={16} />
-            </summary>
-            {roster?.failed && <p role="status">{f.rosterFailed}</p>}
-            {!roster && expanded && <p role="status">{f.loadingPage}</p>}
-            {roster?.value?.map((point, i) => (
-              <code key={point}>
-                {i + 1}.{' '}
-                <a
-                  href={
-                    'https://' +
-                    (source.profile?.mainnet ? '' : 'pudge.') +
-                    'explorer.nervos.org/transaction/' +
-                    point.split(':')[0]
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {point}
-                </a>
-              </code>
-            ))}
-          </details>
-          <details className="panel feed-panel" onToggle={(e) => showTickets(e.currentTarget.open)}>
-            <summary>
-              {f.list} <Icon name="down" size={16} />
-            </summary>
-            {tickets && <BetList stale={stale} key={r.roundRef} source={source} data={data} scope={r} />}
-          </details>
         </div>
         <aside className="live-stack">
           <SubmittedBets
@@ -438,9 +426,10 @@ function Round({
           <section className="panel feed-panel">
             <h2>{t.funds}</h2>
             <strong>{finished ? f.outcome[r.outcome] : state}</strong>
+            {missedBeforeSeal && <p role="status">{t.zh ? '封盘前已错过 BTC 承诺窗口。最早可申请退款' : 'The commitment window closed before sealing. Earliest refund request'} · {time(r.terms.resultDeadline,t.zh)}</p>}
             {!finished && r.phase === 'open' && (
               <p>
-                {t.roster} · {r.count} / {r.terms.maxBets} · {t.deadline} <time dateTime={new Date(r.terms.betDeadline * 1000).toISOString()} title={new Date(r.terms.betDeadline * 1000).toUTCString()}>{time(r.terms.betDeadline, t.zh)}</time>
+                {(t.zh ? '已入围' : 'Admitted')} · {r.count} / {r.terms.maxBets} · {t.deadline} <time dateTime={new Date(r.terms.betDeadline * 1000).toISOString()} title={new Date(r.terms.betDeadline * 1000).toUTCString()}>{time(r.terms.betDeadline, t.zh)}</time>
               </p>
             )}
             {r.fee !== null && (
@@ -462,7 +451,7 @@ function Round({
           <section className="panel feed-panel">
             <h2>{t.status}</h2>
             <p>
-              {f.confirms} · {r.openingConfirmations} / {data.confirmations}
+              {confirmationText(r.openingConfirmations, data.confirmations, t.zh)}
             </p>
             <p>
               {t.deadline} · <time dateTime={new Date(r.terms.betDeadline * 1000).toISOString()} title={new Date(r.terms.betDeadline * 1000).toUTCString()}>{time(r.terms.betDeadline, t.zh)}</time>
@@ -495,10 +484,13 @@ function Round({
               {t.operatorFee} · {formatBps(r.terms.rakeBps)}
             </p>
             {!r.terms.currentSpv && <p className="status">{f.oldSpv}</p>}
-            <small>{f.poolId} · {poolCode(r.pool, data.pools)}</small>
-            <code>{r.pool}</code>
-            <small>{f.opening}</small>
-            <code>{r.roundRef}</code>
+            <details className="race-chain">
+              <summary>{t.zh ? '链上详情' : 'On-chain details'} <Icon name="down" size={14} /></summary>
+              <small>{f.poolId}</small><code>{r.pool}</code>
+              <small>{t.zh ? '开局交易' : 'Opening transaction'} · {r.openingConfirmations} {t.zh ? '个确认' : 'confirmations'}</small>
+              {r.openingRef && <code>{r.openingRef}</code>}
+              <small>{f.opening}</small><code>{r.roundRef}</code>
+            </details>
           </section>
         </aside>
       </div>
@@ -540,14 +532,14 @@ function Target({ r, data, source, stale }: Selected & { stale: boolean }) {
       ) : (
         <>
           <strong>
-            {t.provisional} · {block.hit === null ? t.noResult : f.option + ' ' + (block.hit + 1)}
+            {t.provisional} · {block.hit === null ? t.noResult : silk(block.hit,t.zh) + ' #' + (block.hit + 1)}
           </strong>
           <p>
-            {t.depth} · {block.depth} / {r.terms.resultDepth}
+            {t.depth} · {block.depth >= r.terms.resultDepth ? (t.zh ? '已达标' : 'Reached') : (r.terms.resultDepth - block.depth) + (t.zh ? ' 块后达标' : ' more blocks')}
           </p>
           {block.groupSats.map((sats, i) => (
             <p key={i}>
-              {f.option} {i + 1} · {formatBtc(sats)} · {formatShare(sats, block.total)}
+              {silk(i,t.zh)} #{i + 1} · {formatBtc(sats)} · {formatShare(sats, block.total)}
             </p>
           ))}
           <code>{block.hash}</code>
@@ -628,6 +620,7 @@ function BetList({ data, source, scope, stale }: Props & { scope: BetScope; stal
   const t = useCopy(),
     f = t.feed
   const [cursor, go] = useState<string | null>(null)
+  const { current } = useWallet()
   const path = 'bets?' + ('lockHash' in scope ? 'lockHash=' + scope.lockHash : roundQuery(scope))
   const result = useRead(path + '|' + cursor, data, async (signal) => {
     const reply = await source.page(path, cursor, signal)
@@ -648,37 +641,39 @@ function BetList({ data, source, scope, stale }: Props & { scope: BetScope; stal
         </small>
       )}
       {page?.items.length === 0 && <p>{f.noBets}</p>}
-      {page?.items.map((b) => (
-        <article key={b.outpoint} className="feed-group">
-          <div className="feed-pair">
-            <strong>{t.state[b.state]}</strong>
-            <b>{formatCkb(b.stake)}</b>
-          </div>
-          <p>
-            {eventName({ pool: poolCode(b.pool, data.pools), period: b.period }, t.zh)} · {f.option} {b.choice + 1}
-          </p>
-          <code>{b.outpoint}</code>
-          {b.state === 'returnable' &&
-            canWrite(source.profile, stale || page?.status !== 'ready' || data.status !== 'ready') && (
-              <RaceWallet profile={source.profile} point={b.outpoint} />
-            )}
-          {b.paid !== null && (
-            <>
-              <p>
-                {f.paid} · {formatCkb(b.paid)}
-              </p>
-              <code>
-                {b.transaction}:{b.outputIndex}
-              </code>
-            </>
-          )}
-          {['locked', 'queued', 'excluded', 'returnable'].includes(b.state) && (
-            <small>
-              {f.refundAfter} · {time(b.refundAfter, t.zh)}
-            </small>
-          )}
-        </article>
-      ))}
+      {page?.items.map((b) => {
+        const mine = current?.lockHash === b.lockHash
+        const explorer = 'https://' + (source.profile?.mainnet ? '' : 'pudge.') + 'explorer.nervos.org/transaction/'
+        return (
+          <article key={b.outpoint} className="book-slip" data-index={b.choice % 4} data-state={b.state} data-mine={mine}>
+            <span className="silk">{b.choice + 1}</span>
+            <div>
+              <b>{silk(b.choice,t.zh)}</b>
+              {mine && <em>{t.zh ? '我的' : 'Mine'}</em>}
+              <small title={b.lockHash}>{short(b.lockHash, 5)}
+                {'lockHash' in scope && ' · ' + eventName({ pool: poolCode(b.pool, data.pools), period: b.period }, t.zh)}
+              </small>
+            </div>
+            <strong>{formatCkb(b.stake)}</strong>
+            <div className="book-state">
+              <b>{t.state[b.state]}</b>
+              {b.paid !== null && <a href={explorer + b.transaction} target="_blank" rel="noopener noreferrer"
+                title={b.transaction + ':' + b.outputIndex}>{f.paid} {formatCkb(b.paid)} ↗</a>}
+              {['locked','queued','excluded','returnable'].includes(b.state) && (
+                <small>{f.refundAfter} · {time(b.refundAfter, t.zh)}</small>
+              )}
+            </div>
+            <a className="ticket-link" href={explorer + b.outpoint.split(':')[0]}
+              title={b.outpoint} target="_blank" rel="noopener noreferrer">
+              {t.zh ? '交易' : 'Tx'} ↗
+            </a>
+            {b.state === 'returnable' &&
+              canWrite(source.profile, stale || page?.status !== 'ready' || data.status !== 'ready') && (
+                <RaceWallet profile={source.profile} point={b.outpoint} />
+              )}
+          </article>
+        )
+      })}
       <Pager cursor={cursor} next={page?.nextCursor ?? null} restarted={page?.restarted} go={go} />
     </>
   )

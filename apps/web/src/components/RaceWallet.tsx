@@ -1,3 +1,4 @@
+import { silk } from '../lib/runners.ts'
 import { useWallet } from '../walletContext.ts'
 import { useId, useState } from 'react'
 import { useCopy } from '../copy/index.ts'
@@ -48,8 +49,8 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
     <div className={round ? 'panel feed-panel live-ticket' : 'panel feed-panel'}>
       {round && (
         <>
-          <h2>{zh ? '选择收款组' : 'Choose a payout group'}</h2>
-          <div className="pick-list" role="group" aria-label={zh ? '收款组' : 'Payout groups'}>
+          <h2>{zh ? '选赛马' : 'Pick your horse'}</h2>
+          <div className="pick-list" role="group" aria-label={zh ? '赛马' : 'Horses'}>
             {round.groups.map((g, i) => (
               <button
                 key={i}
@@ -64,10 +65,9 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
               >
                 <b>{i + 1}</b>
                 <span>
-                  {g.name || (zh ? '收款组 ' : 'Group ') + (i + 1)}
+                  {silk(i,zh)}
                   <code>
-                    {g.scripts[0].slice(0, 8)}…{g.scripts[0].slice(-6)}
-                    {g.scripts.length > 1 ? ' +' + (g.scripts.length - 1) : ''}
+                    {g.name || (zh ? '赛马 ' + (i+1) + ' 号' : 'Horse ' + (i+1))}
                   </code>
                 </span>
                 <em>{formatCkb(round.stakes[i])}</em>
