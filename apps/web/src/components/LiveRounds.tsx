@@ -155,6 +155,7 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
     return {
       key: roundId(item),
       event: item.event,
+      targetHeight: item.height,
       bucket, name, open,
       stage: planned ? 'planned' : open ? 'betting_open' : bucket === 'past' ? 'settled' : 'watch',
       label: planned ? t.stage.planned : status(item),

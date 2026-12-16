@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useCopy } from '../copy/index.ts'
+import { num } from '../lib/market.ts'
 import { Icon, Modal } from './ui.tsx'
 
 export type Filter = 'all' | 'live' | 'future' | 'past'
@@ -7,6 +8,7 @@ const filters = ['all', 'live', 'future', 'past'] as const
 export type Card = {
   key: string
   event?: number
+  targetHeight: number
   bucket: Exclude<Filter, 'all'>
   name: string
   title?: ReactNode
@@ -45,9 +47,17 @@ export function ScheduleStrip({
     pick(item.key)
   }
   const term = query.trim().toLowerCase()
+  const height = term.replace(/^#/, '').replaceAll(',', '')
   const results = items.filter((x) =>
-    /^#\d+$/.test(term) ? String(x.event) === term.slice(1)
-      : [x.event ?? '', x.name, x.search].join(' ').toLowerCase().includes(term),
+    String(x.targetHeight) === height ||
+    (/^#\d+$/.test(term) ? String(x.event) === term.slice(1)
+      : [x.event ?? '', x.name, x.search].join(' ').toLowerCase().includes(term)),
+  )
+  const target = (item: Card) => (
+    <span className="room-target">
+      <span>{t.btcTarget}</span>
+      <strong>#{num(item.targetHeight)}</strong>
+    </span>
   )
   return (
     <section className="schedule" aria-label={t.events}>
@@ -95,6 +105,7 @@ export function ScheduleStrip({
               <b>{x.title ?? x.name}</b>
               <small>{x.amount}</small>
             </span>
+            {target(x)}
           </button>
         ))}
       </div>
@@ -121,7 +132,7 @@ export function ScheduleStrip({
               }}
             >
               {x.event !== undefined && <b>#{x.event}</b>}
-              {x.name}
+              <span className="schedule-result">{x.name}{target(x)}</span>
               <span className={'status ' + x.stage}>{x.label}</span>
               <Icon name="right" />
             </button>

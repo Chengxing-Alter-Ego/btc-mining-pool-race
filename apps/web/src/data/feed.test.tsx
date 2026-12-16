@@ -147,6 +147,21 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     expect(read({ ...block, total:'Infinity' }).art).toBeUndefined()
     expect(read(live.bitcoin.block).art).toBeUndefined()
   })
+  it('R-94: each schedule card shows its own BTC target across periods, plans and pools', () => {
+    const current = { ...round, event: 23, height: 5416576 }
+    const second = { ...round, pool: hash('5'), event: 24, height: 5416591 }
+    const past = { ...round, event: 12, period: '2', height: 5416440, phase: 'ready',
+      outcome: 'refund', fee: '0', settlement: hash('8') }
+    const plan = { event: 25, pool: hash('9'), period: '1', opens: 2500, height: 5416599 }
+    const view = html({ ...live, deployment: { pools: [pool, second.pool, plan.pool] },
+      lobby: [current, second], plans: [plan], rounds: { ...page, items: [past, current, second] } })
+    for (const item of [current, second, past, plan]) {
+      const card = view.split('data-id="' + roundId(item) + '"')[1]?.split('</button>')[0]
+      expect(card).toContain(t.zh ? 'BTC 目标' : 'BTC target')
+      expect(card).toContain('#' + item.height.toLocaleString('en-US'))
+      expect(card).not.toContain('#839,999')
+    }
+  })
   it('R-94: keeps twelve concurrent events together and pages older results without a carousel', () => {
     const pools = Array.from('123456789abc', hash)
     const current = pools.map((pool, i) => ({ ...round, pool, event: i+2 }))

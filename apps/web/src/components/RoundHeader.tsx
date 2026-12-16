@@ -30,6 +30,7 @@ export function Schedule({
       items={lobby.map((x) => ({
         key: String(x.event),
         event: x.event,
+        targetHeight: x.height,
         bucket: bucket(x),
         label: t.stage[x.stage],
         name: eventName(x, t.zh),

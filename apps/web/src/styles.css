@@ -3134,6 +3134,39 @@ footer {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
+.schedule .schedule-grid .room {
+  gap: 6px;
+}
+.room-target {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.room .room-target {
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+}
+.room-target strong {
+  color: var(--text);
+  white-space: nowrap;
+  font-weight: 600;
+}
+.room[aria-pressed='true'] .room-target strong {
+  color: var(--accent);
+}
+.schedule-result {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-block: 6px;
+}
+.schedule-result .room-target {
+  justify-content: flex-start;
+}
 .schedule > .spaced {
   flex-wrap: wrap;
   gap: 6px;
@@ -3158,5 +3191,5 @@ footer {
   .schedule .schedule-grid .room .flex { gap: 2px 4px; }
   .schedule .filters, .schedule .tools { display: flex; flex-wrap: wrap; }
   .schedule .tools .square { display: inline-flex; }
-  .schedule .schedule-grid .room :is(b, .mono, small, .status) { font-size: 11px; }
+  .schedule .schedule-grid .room :is(b, .mono, small, .status, .room-target) { font-size: 11px; }
 }
