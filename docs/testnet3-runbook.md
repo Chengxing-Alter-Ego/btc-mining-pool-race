@@ -66,9 +66,13 @@ Use `/?network=testnet3` on the displayed local origin. Vite proxies `/testnet3/
 
 The snapshot exposes the ordered watch list in `deployment.pools`. The lobby assigns A through G in that order. Append IDs without reordering or removing earlier entries to preserve the labels. These letters have no authority over a transaction. The full pool ID is the Race type script argument. The operator lock can be shared across many pools. The payout scripts used to judge Bitcoin blocks are separate from this lock.
 
-The feed indexes confirmed CKB outputs and groups records by pool ID and period. The player polls the snapshot, then requests the roster and bets for that exact pair. A settled period remains in Past results. The operator spends its Ready output in a new opening transaction to advance the period. Cancellation of an empty pool with zero carry consumes its output. A replacement needs a fresh pool ID and watch entry.
+The feed indexes confirmed CKB outputs and groups records by pool ID and period. The player polls the snapshot, then requests the roster and bets for that exact pair. Settled periods remain under Finished. The operator spends its Ready output in a new opening transaction to advance the period. Cancellation of an empty pool with zero carry consumes its output. A replacement needs a fresh pool ID and watch entry.
+
+The deployment assigns event numbers for cross-pool lookup. Preserve reservations and existing numbers on rebuild. New unreserved entries use opening height, then pool ID and numeric period as tie breakers. Before switching profiles, compare the pool, period and opening outpoint of each historical event.
 
 ## Test evidence
+
+The [checkpoint for eight completed periods](https://github.com/EthanYuan/btc-mining-pool-race/issues/45) links all 45 bets with the opening, collection, commitment and payment transactions for each case. The 19,700 test CKB staked funded 10,094 CKB in prizes, 9,400 CKB in returns and 206 CKB in operator fees.
 
 Five test users entered each of the seven initial pools. The open-entry pool included five extra transactions from the same users through the React ticket, CCC UniSat adapter and a local test signing provider. The live browser showed the ten entries, four choices and 4,200 CKB. The native extension confirmation popup was outside this test. Wallet signing and the public feed ran separately.
 
@@ -106,3 +110,5 @@ The two scripts in group 1 that received funds accounted for all 43,877 sat in t
 | 5 | 1 | 400 | 686 | 2 |
 
 Other periods show a [script miss](https://pudge.explorer.nervos.org/transaction/0xb986a27e95c2a27c198cc5bd525b35a8454391ee4989699b49e950351d60d66d) returning 2,300 CKB, a 2,000 CKB carry [0xa91648f5…51436f](https://pudge.explorer.nervos.org/transaction/0xa91648f5528fbf3ed7148ae2a466d27c840e9e1eb5e2d7e1e9b6f2dba451436f) and a ten-entry payout [0x6f3f3d22…66379c](https://pudge.explorer.nervos.org/transaction/0x6f3f3d22bc992153eccaac633fb18f65f02ebfdf6974ce29d32a90471966379c) of 4,116 CKB across four outputs. The latter includes three winning entries submitted through the player component.
+
+Period 2 [0x225db546…a998db](https://pudge.explorer.nervos.org/transaction/0x225db546912e32347bcbd622f30600480323c1662a83f6f66d3fd4b10ca998db) spent the previous ready output, preserved the map and brought 2,000 CKB into the next pot. Its settlement [0xed10f35b…4537e4](https://pudge.explorer.nervos.org/transaction/0xed10f35b28d3d10858b6ad89f5331ffa99f0d824bf11d4182b09aa1ae64537e4) paid 3,920 CKB to players, retained a fee of 80 CKB and carried 0 CKB forward.

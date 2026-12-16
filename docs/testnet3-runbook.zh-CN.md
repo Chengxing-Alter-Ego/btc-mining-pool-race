@@ -66,9 +66,13 @@ npm run dev --prefix "$stage/apps/web"
 
 快照中的 `deployment.pools` 沿用监听清单的顺序，大厅按此顺序标为 A 至 G。后续只在末尾追加池 ID，避免调整顺序或删除旧项导致编号变化。字母只用于显示。链上奖池 ID 是 Race Type Script 的 args。一个主办方锁可以管理多个池。判定 Bitcoin 出块结果的收款脚本另行配置。
 
-数据服务索引 CKB 已上链的输出，以奖池 ID 与期号归类。网页轮询快照，再按指定池和期号读取名单与下注。已结期保留在往期结果中。主办方要消费 Ready 输出并提交新一期的开局交易才能续开。名单和滚存都为空时取消池会消费原输出，重建须用新的池 ID 并加入监听清单。
+数据服务索引 CKB 已上链的输出，以奖池 ID 与期号归类。网页轮询快照，再按指定池和期号读取名单与下注。已结期保留在“已结束”中。主办方要消费 Ready 输出并提交新一期的开局交易才能续开。名单和滚存都为空时取消池会消费原输出，重建须用新的池 ID 并加入监听清单。
+
+场次号由该部署的数据服务分配，用于在不同池之间搜索。重建索引时保留预告和既有编号。没有预留号的场次按开局高度排序，同高先按池 ID 再按期号排序。更换部署配置后，核对原有场次的池 ID、期号和开局输出，确认一致再切换。
 
 ## 测试证据
+
+[八场已结束的测试报告](https://github.com/EthanYuan/btc-mining-pool-race/issues/45) 包含 45 笔下注，以及按场次列出的开局、归集、承诺和最终支付。合计下注 19,700 测试 CKB，其中 10,094 用于分奖，9,400 退还玩家，206 为主办方费用。
 
 七个池的首期分别有五名测试用户参加。开放池还由同五名用户通过 React 组件、CCC UniSat 适配器与本地测试签名提供程序提交五笔。公网浏览器读到十笔、四组、4,200 CKB。未验证真实扩展的确认弹窗。签名与公网数据服务独立运行。
 
@@ -106,3 +110,5 @@ npm run dev --prefix "$stage/apps/web"
 | 5 | 1 | 400 | 686 | 2 |
 
 其他期次还包括未命中退还 2,300 CKB [0xb986a27e…60d66d](https://pudge.explorer.nervos.org/transaction/0xb986a27e95c2a27c198cc5bd525b35a8454391ee4989699b49e950351d60d66d)、命中组无人下注滚存 2,000 CKB [0xa91648f5…51436f](https://pudge.explorer.nervos.org/transaction/0xa91648f5528fbf3ed7148ae2a466d27c840e9e1eb5e2d7e1e9b6f2dba451436f)，以及十笔入围后向四笔中奖注单支付 4,116 CKB [0x6f3f3d22…66379c](https://pudge.explorer.nervos.org/transaction/0x6f3f3d22bc992153eccaac633fb18f65f02ebfdf6974ce29d32a90471966379c)。这四笔中有三笔通过玩家界面组件提交。
+
+同池第二期 [0x225db546…a998db](https://pudge.explorer.nervos.org/transaction/0x225db546912e32347bcbd622f30600480323c1662a83f6f66d3fd4b10ca998db) 消费上一期的 Ready 输出，沿用原映射并带入 2,000 CKB。结算交易 [0xed10f35b…4537e4](https://pudge.explorer.nervos.org/transaction/0xed10f35b28d3d10858b6ad89f5331ffa99f0d824bf11d4182b09aa1ae64537e4) 支付玩家 3,920 CKB，主办方费用 80 CKB，剩余滚存 0 CKB。
