@@ -149,15 +149,24 @@ export function readRounds(value: unknown) {
   const { v, status } = reply(value)
   return { ...page(v, summary), status }
 }
+// A height-only snapshot is still valid. Never depend on optional scenery data for a bet.
+function blockArt(block: Record<string, unknown> | null) {
+  if (!block || typeof block.hash !== 'string' || !/^[a-f0-9]{64}$/.test(block.hash)
+    || !Array.isArray(block.outputs) || typeof block.total !== 'string' || !/^\d{1,16}$/.test(block.total)
+    || !Number.isSafeInteger(Number(block.total))) return
+  return { hash: block.hash, total: Number(block.total), outputs: block.outputs.length }
+}
 export function readSnapshot(value: unknown) {
   const v = record(value)
   check(v.readOnly === true && v.account === null)
   const status = oneOf(v.status, 'ready', 'unconfigured', 'stale')
   const ckb = anchor(v.ckb)
   const btc = record(v.bitcoin)
+  const block = btc.block === null ? null : record(btc.block)
   const bitcoin = {
+    art: blockArt(block),
     status: oneOf(btc.status, 'ready', 'stale', 'unavailable'),
-    height: btc.block === null ? null : number(record(btc.block).height),
+    height: block === null ? null : number(block.height),
     checkedAt: seconds(btc.checkedAt),
   }
   check((bitcoin.status === 'unavailable') === (bitcoin.height === null))

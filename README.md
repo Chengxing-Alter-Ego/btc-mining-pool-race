@@ -53,7 +53,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | [Blockrace](apps/web/README.md) | Testnet3, Testnet4, read-only mainnet and isolated Playground. UniSat transactions require a configured testnet. |
 | Schedule | Practice and live races share filters, search and navigation. The feed stores event numbers. Pool letters follow watch order. Receipts retain the on-chain pool ID and period. Live events stay together in a responsive six-column grid. Other events are paged. |
 | Bet receipts | Follow submissions into the roster by pool, period and Bet output. The ticket checks the Bitcoin commitment window before prompting the wallet. |
-| Track | The gallop continues across periods and results. Only fresh CKB and Bitcoin heights trigger pulses. It can be paused, respects reduced motion and never forecasts the result. |
+| Track | Bitcoin block hashes and coinbase data shape the chase and scenery. CKB advances illuminate the rail. The track continues across selections, supports fullscreen, pause and reduced motion, and has no bearing on payouts. |
 | Live tickets | Show available rounds first, distinguish full and closed rosters, share a pool and period link and check the stake before opening UniSat. |
 | Player Q&A | Open Q&A in the header in Playground or on a network to check roster inclusion, results, payouts, carry and refunds. |
 

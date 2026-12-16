@@ -1,6 +1,86 @@
 // Distances are in track coordinates. Positive x is down the track, y=0 is the ground.
 type Point = { x: number; y: number }
-export type Tips = { ckb?: number; btc?: number | null }
+// This seed drives the illustration only. No wager, roster or settlement data enters it.
+export type BlockArt = { hash: string; outputs: number; total: number }
+export type Tips = { ckb?: number; btc?: number | null; art?: BlockArt }
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+const clamp = (x: number) => min(1, max(0, x))
+function noise(n: number) {
+  n = Math.imul(n ^ (n >>> 16), 0x7feb352d)
+  n = Math.imul(n ^ (n >>> 15), 0x846ca68b)
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296
+}
+export function blockSeed({ btc, art }: Tips) {
+  let n = (btc ?? 7813) ^ 0x811c9dc5
+  if (art) for (const ch of art.hash + '/' + art.outputs + '/' + art.total)
+    n = Math.imul(n ^ ch.charCodeAt(0), 16777619)
+  return n >>> 0
+}
+function horse(lane: number) {
+  return { x: 0.24 + lane * 0.235, v: 0, stride: lane * 0.33, effort: 0, reach: 1 }
+}
+export function raceState(tips: Tips) {
+  const seed = blockSeed(tips)
+  return {
+    seed, tips, previous: seed, age: 6, t: 0, distance: 0, speed: 1, surge: 0, spark: 0,
+    scene: 0, elapsed: 0, duration: 5 + 4 * noise(seed), zoom: 1,
+    horses: [horse(0), horse(1), horse(2)],
+  }
+}
+type Race = ReturnType<typeof raceState>
+
+// Each leg of the pursuit has a new pace setter, gaps and camera distance. The horses
+// keep their momentum, contact phase and lane through cuts in the input stream.
+export function advance(r: Race, tips: Tips, dt: number) {
+  const event = pulse(r.tips, tips)
+  if (event === 2) r.surge = 1
+  if (event === 1) r.spark = 1
+  if (tips.btc != null && (tips.btc !== r.tips.btc || tips.art !== r.tips.art)) {
+    const seed = blockSeed(tips)
+    if (r.seed !== seed) {
+      r.previous = r.seed
+      r.seed = seed
+      r.age = 0
+      r.elapsed = 0
+      r.scene = 0
+      r.duration = 5 + 4 * noise(seed)
+    }
+  }
+  if (tips.ckb != null || tips.btc != null)
+    r.tips = { ckb: tips.ckb ?? r.tips.ckb, btc: tips.btc ?? r.tips.btc, art: tips.btc == null ? r.tips.art : tips.art }
+  r.age += dt
+  r.t += dt
+  r.surge = max(0, r.surge - dt / 4.5)
+  r.spark = max(0, r.spark - dt / 1.5)
+  r.elapsed += dt
+  if (r.elapsed >= r.duration) {
+    r.scene++
+    r.elapsed -= r.duration
+    r.duration = 4.8 + 5.4 * noise(r.seed + r.scene * 67)
+  }
+  const key = r.seed + r.scene * 313
+  const heat = r.seed + Math.floor(r.scene / 3) * 177
+  const leader = (Math.floor(noise(heat) * 3) + (r.scene % 3) * (noise(heat + 7) > 0.5 ? 1 : 2)) % 3
+  const chase = noise(key + 17) > 0.5 ? 1 : 2
+  const close = noise(key + 10)
+  const pace = 0.81 + 0.35 * noise(key + 20) + 0.23 * r.surge + 0.07 * r.spark
+  r.speed = lerp(r.speed, pace, 1 - Math.exp(-1.9 * dt))
+  r.distance += dt * r.speed
+  r.zoom = lerp(r.zoom, 0.84 + 0.23 * close + 0.055 * sin(r.t * 0.31), 1 - Math.exp(-0.8 * dt))
+  for (let i = 0; i < 3; i++) {
+    const h = r.horses[i]
+    const rank = i === leader ? 0 : i === (leader + chase) % 3 ? 1 : 2
+    const gap = rank === 0 ? 0 : rank === 1 ? 0.08 + 0.15 * (1 - close) : 0.31 + 0.14 * noise(key + 2)
+    const target = 0.712 - gap + 0.027 * sin(r.t * (0.69 + i * 0.09) + i * 3) +
+      0.011 * sin(r.t * 1.82 + i) + (i === leader ? 0.032 * r.surge : 0)
+    const accel = (target - h.x) * (1.4 + noise(key + 28 + i)) - 2.58 * h.v
+    h.v += dt * accel
+    h.x += dt * h.v
+    h.effort = lerp(h.effort, clamp(0.3 + h.v * 3.4 + r.surge * 0.22 + (rank === 0 ? 0.15 : 0)), min(1, 3 * dt))
+    h.reach = 0.91 + 0.18 * h.effort
+    h.stride += dt * (1.49 * r.speed + 1.93 * h.v + 0.04 * sin(i * 2 + r.t * 0.5)) / h.reach
+  }
+}
 type Paint = string | CanvasGradient
 type Pen = CanvasRenderingContext2D
 const { sin, cos, PI, min, max } = Math
@@ -114,9 +194,9 @@ function segment(c: Pen, a: Point, b: Point, w: number, h: number, base: Paint, 
   c.fill()
   c.restore()
 }
-function leg(c: Pen, root: Point, phase: number, fore: boolean, near: boolean, color: string, mid: string) {
+function leg(c: Pen, root: Point, phase: number, fore: boolean, near: boolean, color: string, mid: string, reach: number) {
   const shoe = hoof(phase, fore)
-  shoe.x += fore ? 39 : -43
+  shoe.x = shoe.x * reach + (fore ? 39 : -43)
   const swing = max(0, -shoe.y / 42)
   const ankle = { x: shoe.x - 3 + 9 * swing, y: shoe.y - 9 }
   const bend = fore ? 1 : -1
@@ -164,17 +244,17 @@ const coats = [
   ['#48ecff', '#207897', '#0d3144', '#c0ffff'],
   ['#d5fc53', '#586f3a', '#1a2b2a', '#f0ffb0'],
 ]
-function runner(c: Pen, lane: number, time: number, step: number) {
+function runner(c: Pen, lane: number, time: number, step: number, effort = 0.5, reach = 1) {
   const [edge, mid, shade, light] = coats[lane]
   const f = step * turn,
-    rise = -4 * cos(f - 0.75),
-    pitch = sin(f - 1.5) * 0.065
+    rise = -(5.2 - 2.3 * effort) * cos(f - 0.75),
+    pitch = sin(f - 1.5) * 0.065 + 0.054 * (effort - 0.4)
   const hip = { x: -43, y: -78 + rise - pitch * 43 },
     shoulder = { x: 39, y: -78 + rise + pitch * 39 }
   c.lineJoin = 'round'
   c.lineCap = 'round'
-  leg(c, hip, step, false, false, edge, mid)
-  leg(c, shoulder, step - 0.31, true, false, edge, mid)
+  leg(c, hip, step, false, false, edge, mid, reach)
+  leg(c, shoulder, step - 0.31, true, false, edge, mid, reach)
   c.save()
   c.translate(0, rise)
   c.rotate(pitch)
@@ -198,14 +278,14 @@ function runner(c: Pen, lane: number, time: number, step: number) {
   // A neck reaching forward on each beat, with the head nodding independently.
   c.save()
   c.translate(30, -88)
-  c.rotate(0.055 * cos(f) + 0.035 * sin(time * 1.1))
+  c.rotate(0.055 * cos(f) + 0.043 * sin(time * 1.1) + 0.22 * (effort - 0.42))
   hair(c, 44, -47, time + 0.5, edge, false)
   const neck = gradient(c, 21, -43, 43, 3, edge, mid, shade, '#08111c')
   shape(c, 'M-15 -12 C6 -23 14 -58 46 -49 L56 -38 Q39 -29 29 5 C23 25 2 26 -8 16 Q9 -8 -15 -12Z', neck)
   shape(c, 'M-13 -12 C11 -33 20 -57 47 -49 Q26 -50 14 -27Z M12 -17 L40 -43 Q27 -24 18 -4Z', light + 'b5')
   shape(c, 'M6 11 Q32 -7 41 -35 Q36 -6 26 5 L19 13Z', edge + '68')
   c.translate(44, -40)
-  c.rotate(0.09 * sin(f + 0.8))
+  c.rotate(0.09 * sin(f + 0.8) - 0.11 * (effort - 0.42))
   // Ears, forehead, cheek, blaze, soft muzzle, eye and nostril.
   shape(
     c,
@@ -222,8 +302,8 @@ function runner(c: Pen, lane: number, time: number, step: number) {
   line(c, 27, 25, 36, 26, edge + 'af')
   c.restore()
   c.restore()
-  leg(c, hip, step - 0.15, false, true, edge, mid)
-  leg(c, shoulder, step - 0.46, true, true, edge, mid)
+  leg(c, hip, step - 0.15, false, true, edge, mid, reach)
+  leg(c, shoulder, step - 0.46, true, true, edge, mid, reach)
   // Blend the upper limbs back into the coat.
   c.save()
   c.translate(0, rise)
@@ -248,93 +328,197 @@ function runner(c: Pen, lane: number, time: number, step: number) {
   }
 }
 
-function stadium(c: Pen, w: number, time: number, sweep: number, accent: string) {
-  c.fillStyle = gradient(c, 0, 0, 0, 244, '#070d1d', '#14283b', '#223342', '#101824', '#07111a')
-  c.fillRect(0, 0, w, 244)
-  const moon = w * 0.7 + 18 * cos(time * 0.14),
-    y = 64 + 6 * sin(time * 0.18)
-  const aura = c.createRadialGradient(moon, y, 10, moon, y, 150)
-  aura.addColorStop(0, accent + '65')
-  aura.addColorStop(1, accent + '00')
-  ellipse(c, { x: moon, y }, 153, 153, aura)
-  for (let i = 0; i < 8; i++) {
+// A moving horizon with several depth planes. Heights and gradients stay continuous
+// as the camera moves, including when the feed replaces the block at the same height.
+const skies = [
+  ['#03091f','#18426b','#73ffe1','#367c97','#0b253e'],
+  ['#0d0a28','#594085','#ffa685','#933861','#231631'],
+  ['#070625','#203994','#9cdfff','#6144b2','#151649'],
+  ['#0a111c','#196267','#e9f997','#237764','#0c353e'],
+  ['#17091f','#913455','#ffce6e','#c45930','#331427'],
+  ['#090922','#49378b','#f6acff','#3485c8','#181d47'],
+]
+function tint(a: string, b: string, f: number) {
+  let out = '#'
+  for (let i=1; i<=5; i+=2) {
+    const ch = (s: string) => parseInt(s.slice(i,i+2),16)
+    out += Math.round(lerp(ch(a),ch(b),f)).toString(16).padStart(2,'0')
+  }
+  return out
+}
+function palette(seed: number, t: number) {
+  const a = Math.floor(noise(seed + 49)*skies.length)
+  const b = (a + 1 + Math.floor(noise(seed + 64)*(skies.length-1))) % skies.length
+  const mix = 0.44 - 0.44 * cos(t * (0.105 + 0.088 * noise(seed + 1)))
+  return skies[a].map((c,i) => tint(c,skies[b][i],mix))
+}
+function halo(c: Pen,x: number,y: number,r: number,color: string) {
+  const g = c.createRadialGradient(x,y,0,x,y,r)
+  g.addColorStop(0,color+'c7')
+  g.addColorStop(0.42,color+'55')
+  g.addColorStop(1,color+'00')
+  ellipse(c,{x,y},r,r,g)
+}
+function horizon(c: Pen,w: number,r: Race) {
+  const fade = clamp(r.age/4)
+  const at = (k: number) => lerp(noise(r.previous+k),noise(r.seed+k),fade)
+  const prior = palette(r.previous,r.t)
+  const [night,sky,light,ridge,rock] = palette(r.seed,r.t).map((v,i)=>tint(prior[i],v,fade))
+  const t=r.distance
+  c.fillStyle=gradient(c,0,0,0,157,night,sky,light)
+  c.fillRect(0,0,w,160)
+  // Stars and a drifting curtain of light. The coinbase output count controls its folds.
+  const folds = min(9,r.tips.art?.outputs ?? 3)
+  for(let i=0;i<94;i++){
+    const x = wrap(i*163.9 + i*i*0.82-t*(0.9+i%3),w)
+    const y = 4+noise(i*41+7)*88
+    const length = i%7 ? 0.6 : 1.25+0.6*sin(i+t)
+    line(c,x-length,y,x+length,y,'#e7ffffaa',0.8)
+    if(i%7===0)line(c,x,y-length,x,y+length,'#ffffffbb',0.9)
+  }
+  c.save()
+  c.globalCompositeOperation='lighter'
+  for(let i=0;i<9;i++){
     c.beginPath()
-    c.arc(moon, y, 46 + i * 6, PI * (0.8 + 0.055 * i) + 0.06 * sin(time * 0.47), PI * (1.95 + 0.04 * i))
-    c.strokeStyle = accent + (i === 0 ? 'bb' : '25')
-    c.lineWidth = i === 0 ? 1.7 : 0.65
+    for(let x=-8;x<w+16;x+=10){
+      const p=x/w
+      const y= 38+14*sin(p*(4+folds*0.57)+t*0.32+i*0.15) + 11*cos(11*p-t*0.14+i*0.25) +
+        12*sin(p*3+at(38)*5)+i*2.5
+      if(x===-8)c.moveTo(x,y)
+      else c.lineTo(x,y)
+    }
+    c.strokeStyle=light+(i===0?'56':'18')
+    c.lineWidth=i===0?0.82:3.7
     c.stroke()
   }
-  for (let i = 0; i < 70; i++) {
-    const x = wrap(i * 113.41 + i * i * 0.95 - 7 * time, w)
-    ellipse(c, { x, y: 5 + ((i * 47) % 89) }, 0.85, 0.7, '#dbffff77')
+  c.restore()
+  // Eclipse, orbit and a separate, smaller satellite.
+  const x=w*(0.44+0.33*at(4)+0.13*sin(t*0.084+at(0)*6))
+  const y=65+11*cos(t*0.11)
+  const rad=24+17*at(9)+5*sin(t*0.135)
+  halo(c,x,y,rad*3.4,light)
+  ellipse(c,{x,y},rad,rad,gradient(c,x,y-rad,x,y+rad,'#fffcde',light,ridge))
+  for(let i=0;i<6;i++) {
+    const h=rad*(0.13+0.14*i), dx=Math.sqrt(rad*rad-h*h)
+    line(c,x-dx,y+h,x+dx,y+h,sky+'a0',0.7+0.65*i)
   }
-  for (let i = 0; i < 2; i++) {
-    const v = 32 + i * 9
-    for (let k = 0; k < w / v + 2; k++) {
-      const x = k * v - wrap(time * v * (1 + i * 0.6), v)
-      const h = 7 + 12 * sin((k + Math.floor(time * (1 + i * 0.6))) * 1.9) + 17 * i
-      c.fillStyle = i ? '#112230' : '#0d1b25'
-      c.fillRect(x, 102 - h, v + 1, 55 + h)
-      for (let m = 0; m < 3; m++) line(c, x + 5 + m * 6, 106 - h, x + 7 + m * 6, 106 - h, '#b8f9ff62')
+  c.save()
+  c.beginPath()
+  c.arc(x,y,rad,0,turn)
+  c.clip()
+  const shift=cos(t*0.085 + at(17)*turn)*1.7
+  ellipse(c,{x:x+rad*shift,y:y-rad*0.34},rad*0.95,rad*0.97,gradient(c,x,y-rad,x,y+rad,night,sky+'c9'))
+  c.restore()
+  for(let j=0;j<3;j++) {
+    c.beginPath()
+    c.ellipse(x,y,rad+20+j*15,rad*(0.35+j*0.11),-0.42+0.23*sin(0.1*t),0,turn)
+    c.strokeStyle=light+(j===0?'c4':'4f')
+    c.lineWidth=j===0?1:0.66
+    c.stroke()
+  }
+  ellipse(c,{x:x+cos(0.24*t)*rad*2.03,y:y-sin(t*0.24+1)*rad},3.1,3.1,'#ffffee')
+  // Varying ridges and rock faces. The horizon changes more slowly than the rail.
+  for(let j=0;j<3;j++){
+    const span=49-12*j, speed=11+j*j*10
+    const offset=t*speed
+    const base=104+j*12
+    c.fillStyle=gradient(c,0,64,0,146,...(j===0?[ridge,light]:j===1?[rock,ridge]:[night,rock]))
+    const h=(k: number)=>base-(0.14+noise(k*71+j*17+13)*0.86)*(24+22*at(j+3)-j*9) - 6*cos(k*0.5+t*0.13)
+    c.beginPath()
+    c.moveTo(-span,160)
+    const first=Math.floor(offset/span)
+    for(let k=first;k<=first+Math.ceil(w/span)+1;k++){
+      const q=k*span-offset
+      c.lineTo(q,h(k))
+      c.lineTo(q+span*0.36,lerp(h(k),h(k+1),0.34)+5*sin(k*71))
     }
+    c.lineTo(w+span,160)
+    c.closePath()
+    c.fill()
+    c.lineJoin='round'
+    c.strokeStyle=light+(j===0?'cf':'6a')
+    c.lineWidth=0.75
+    c.stroke()
   }
-  for (let k = 0; k < w / 285 + 2; k++) {
-    const x = 285 * k - wrap(time * 72, 285)
-    line(c, x, 44, x - 8, 147, '#6292a898', 2)
-    const bloom = c.createRadialGradient(x, 46, 2, x, 46, 44)
-    bloom.addColorStop(0, '#bcf5ff8a')
-    bloom.addColorStop(1, '#4aa8ff00')
-    ellipse(c, { x, y: 46 }, 44, 44, bloom)
-    for (let j = 0; j < 12; j++)
-      ellipse(c, { x: x - 12 + (j % 6) * 5, y: 44 + (j % 2) + Math.floor(j / 6) * 4 }, 1.65, 1.5, '#f4ffff')
+  c.fillStyle=gradient(c,0,131,0,244,rock,night,rock,night)
+  c.fillRect(0,131,w,113)
+  // Reflections shimmer underneath the projected moon.
+  for(let i=0;i<78;i++){
+    const depth=noise(i+10)
+    const u=x+sin(i*412+t*0.31)*(25+60*depth)
+    line(c,u-5,133+depth*111,u+noise(i+3)*41,133+depth*111,light+'38',0.45+depth*0.75)
   }
-  for (let i = 0; i < 3; i++) {
-    const h = 124 + i * 9
-    line(c, 0, h, w, h, i ? '#8beaff55' : '#bceefca1', i ? 1 : 2)
-    for (let x = -wrap(time * 214, 88); x < w + 10; x += 88) line(c, x, h, x - 5, h + 19, '#6eaaba6e', 2)
+  for(let j=0;j<3;j++) {
+    const v=131+j*6
+    line(c,0,v,w,v,light+(j===0?'e6':'71'),j===0?1.7:0.75)
   }
-  for (let i = 0; i < 100; i++) {
-    const h = 144 + ((i * 39.85) % 100)
-    const x = wrap(i * 223 - time * (2.5 * h - 16), w + 100)
-    line(c, x - 45 - (i % 41), h, x, h, i % 4 ? '#c3e0ef25' : accent + '36', i % 3 ? 0.8 : 1.5)
+  for(let k=-wrap(t*206,86);k<w+14;k+=86)line(c,k,131,k-5,153,sky,2)
+  // Gates reveal a moving rhythm even during quiet blocks.
+  for (let p=-wrap(t*107,330);p<w+40;p+=330) {
+    const q=0.5+0.5*sin(0.68*t)
+    line(c,p,128,p+18,87,light+'85',1.7)
+    line(c,p+7,124,p+20,96,light+'ea',2)
+    halo(c,p+18,87,14+8*q,light)
+    ellipse(c,{x:p+18,y:87},1.4,1.4,'#ffffff')
   }
-  if (sweep > 0) {
-    const x = (1 - sweep) * (w + 300) - 150
-    c.fillStyle = gradient(c, x - 150, 0, x + 55, 70, accent + '00', accent + '35', accent + '00')
-    c.fillRect(x - 250, 0, 350, 244)
-    line(c, x - 53, 142, x - 130, 244, accent + '95', 2)
+  for(let i=0;i<98;i++){
+    const depth=noise(i+49)
+    const u=wrap(i*251-t*(240+352*depth),w+124)
+    const v=145+98*depth
+    line(c,u-(18+55*depth),v,u,v,i%3?light+'28':'#daffff3d',0.5+depth)
+  }
+  // A new Bitcoin height sweeps a bright portal across the field. A CKB pulse stays low.
+  if(r.surge || r.spark){
+    const u=(1-(r.surge || r.spark))*(w+310)-155
+    if(r.surge){
+      halo(c,u,76,139,'#ffbb59')
+      for(let i=0;i<3;i++) {
+        c.beginPath()
+        c.ellipse(u+12*i,105,18+4*i,98+6*i,0.32,0,turn)
+        c.strokeStyle=i?'#ffe5988a':'#fff5b8'
+        c.lineWidth=i?1.1:2
+        c.stroke()
+      }
+    }
+    line(c,u,134,u-54,244,light+'b5',2)
+    line(c,u-92,132,u+60,132,'#fffcd6',2)
   }
 }
 
-export function drawRace(
-  c: Pen,
-  width: number,
-  height: number,
-  t: number,
-  stride: number,
-  flash: number,
-  tips: Tips,
-) {
-  const w = (244 * width) / height
+
+export function paintRace(c: Pen, width: number, height: number, r: Race) {
+  const w = 244*width/height
   c.save()
   c.scale(height / 244, height / 244)
-  const tone = flash > 1 ? '#ffb656' : ['#75faff', '#cfff6a', '#7ebdff'][(tips.btc ?? 0) % 3]
-  stadium(c, w, t, flash > 1 ? flash - 1 : flash, tone)
-  const span = min(w, 1010),
-    scale = min(1, w / 765)
-  for (let i = 0; i < 3; i++) {
-    const k = (0.88 + 0.175 * i) * scale
-    const x =
-      w -
-      span * (0.752 - 0.263 * i) +
-      span * (0.026 * sin(t * (0.44 + 0.064 * i) + i * 4) + 0.011 * sin(0.83 * t + i))
-    const y = 155 + i * 34 + 3 * sin(t * 0.5 + i)
+  horizon(c,w,r)
+  const span = min(w, 1024)
+  const scale = min(1,span/658)
+  const pan = 0.018*sin(0.6*r.t) + 0.018*cos(r.t*0.24)
+  for(let i=0;i<3;i++) {
+    const h = r.horses[i]
+    const k = (0.80 + 0.109*i) * scale * r.zoom
+    const x = w - span + span*(0.515 + (h.x-0.48)*0.97 + pan)
+    const y = 149 + i*35 + 2*sin(r.t*0.46+i)
     c.save()
-    c.translate(x, y)
-    c.scale(k, k)
-    ellipse(c, { x: 0, y: 0 }, 100, 4, '#040810a6')
-    line(c, -150, 1, 80, 1, coats[i][0] + '38', 1.4)
-    runner(c, i, t + i * 1.28, stride + i * 0.36 + 0.081 * sin(t * 0.97 + i * 3))
+    c.translate(x,y)
+    c.scale(k,k)
+    const color = coats[i][0]
+    ellipse(c,{x:0,y:1},123,5,'#020612bd')
+    line(c,-210,2,92,2,color+'57',1.5)
+    const power = h.effort
+    for(let j=0;j<4;j++) {
+      const start = -30 - j*18
+      const end = start-85-power*145
+      const sy = -68+j*3
+      const ey = sy+16*sin(j*1.7+r.t*3)
+      c.beginPath()
+      c.moveTo(start,sy)
+      c.bezierCurveTo(start-52,sy-8,end+29,ey+13,end,ey)
+      c.strokeStyle=gradient(c,end,ey,start,sy,color+'00',color+(power>0.52?'d7':'68'))
+      c.lineWidth=0.9+j*0.35
+      c.stroke()
+    }
+    runner(c,i,r.distance + i*1.28,h.stride,h.effort,h.reach)
     c.restore()
   }
   c.restore()

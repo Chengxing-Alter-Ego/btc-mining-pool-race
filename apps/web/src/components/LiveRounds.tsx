@@ -267,6 +267,7 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
         <RaceWind
           ckb={!stale && data.status === 'ready' ? data.ckb.height : undefined}
           btc={!stale && data.bitcoin.status === 'ready' ? data.bitcoin.height : undefined}
+          art={!stale && data.bitcoin.status === 'ready' ? data.bitcoin.art : undefined}
         />
         <div className="speed" />
         <div className="hero-content">

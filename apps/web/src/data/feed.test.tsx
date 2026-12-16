@@ -125,6 +125,15 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     }
     expect(() => readSnapshot({...snapshot,lobby:[{...current,event:13}]})).toThrow()
   })
+  it('6.3: uses optional Bitcoin art inputs without allowing them to break the feed', () => {
+    const hash = '0'.repeat(44)+'3e7c52a5e6a861e68c0d'
+    const block = { height: 839999, hash, outputs: [{},{}], total: '1234567' }
+    const read = (raw: unknown) => readSnapshot({ ...live, bitcoin: { ...live.bitcoin, block: raw } }).bitcoin
+    expect(read(block).art).toEqual({ hash, outputs: 2, total: 1234567 })
+    expect(read({ ...block, hash:'not-a-hash' }).art).toBeUndefined()
+    expect(read({ ...block, total:'Infinity' }).art).toBeUndefined()
+    expect(read(live.bitcoin.block).art).toBeUndefined()
+  })
   it('R-94: keeps twelve concurrent events together and pages older results without a carousel', () => {
     const pools = Array.from('123456789abc', hash)
     const current = pools.map((pool, i) => ({ ...round, pool, event: i+2 }))

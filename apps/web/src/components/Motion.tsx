@@ -1,31 +1,42 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCopy } from '../copy/index.ts'
-import { drawRace, pulse, type Tips } from '../lib/gallop.ts'
+import { advance, paintRace, raceState, type Tips } from '../lib/gallop.ts'
 import { left } from '../lib/market.ts'
 
-export function RaceWind({ ckb, btc }: Tips) {
+export function RaceWind({ ckb, btc, art }: Tips) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const tips = useRef<Tips>({ ckb, btc })
-  const position = useRef({ t: 0, stride: 0 })
+  const tips = useRef<Tips>({ ckb, btc, art })
+  const [race] = useState(() => raceState({ ckb, btc, art }))
+  const stage = useRef<HTMLDivElement>(null)
+  const [expanded, expand] = useState(false)
+  const [canExpand, enable] = useState(() => typeof document !== 'undefined' && !!document.fullscreenEnabled)
+  useEffect(() => {
+    const sync = () => expand(document.fullscreenElement === stage.current)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  async function toggle() {
+    try {
+      if (document.fullscreenElement === stage.current) await document.exitFullscreen()
+      else await stage.current?.requestFullscreen()
+    } catch {
+      enable(false)
+    }
+  }
   const [paused, pause] = useState(false)
   const zh = useCopy().zh
   useEffect(() => {
-    tips.current = { ckb, btc }
-  }, [ckb, btc])
+    tips.current = { ckb, btc, art }
+  }, [ckb, btc, art])
   useEffect(() => {
     const el = canvas.current
     if (!el || !window.matchMedia || !window.IntersectionObserver || !window.Path2D) return
     const ctx = el.getContext('2d')
     if (!ctx) return
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let { t, stride } = position.current
     let visible = false,
       frame = 0,
-      prev = 0,
-      light = 0,
-      level = 0,
-      speed = 1
-    let last = tips.current
+      prev = 0
     function draw(now: number) {
       frame = requestAnimationFrame(draw)
       if (now - prev < 1000 / 45) return
@@ -41,20 +52,8 @@ export function RaceWind({ ckb, btc }: Tips) {
         el!.width = width
         el!.height = height
       }
-      const next = tips.current
-      const change = pulse(last, next)
-      if (change && (change >= level || !light)) {
-        level = change
-        light = 1
-      }
-      last = next
-      light = Math.max(0, light - dt / (level === 2 ? 2.8 : 1.45))
-      const target =
-        1 + (((next.ckb ?? 0) % 7) - 3) * 0.027 + 0.065 * Math.sin(t * 0.57) + light * level * 0.18
-      speed += (target - speed) * Math.min(1, dt * 2.2)
-      t += dt * speed
-      stride += dt * speed * 1.54
-      drawRace(ctx!, width, height, t, stride, light ? level - 1 + light : 0, next)
+      advance(race, tips.current, dt)
+      paintRace(ctx!, width, height, race)
       if (!el!.dataset.painted) el!.dataset.painted = 'true'
     }
     function update() {
@@ -71,16 +70,18 @@ export function RaceWind({ ckb, btc }: Tips) {
     motion.addEventListener('change', update)
     document.addEventListener('visibilitychange', update)
     return () => {
-      position.current = { t, stride }
       observer.disconnect()
       motion.removeEventListener('change', update)
       document.removeEventListener('visibilitychange', update)
       cancelAnimationFrame(frame)
     }
-  }, [paused])
+  }, [paused, race])
   const label = paused ? (zh ? '继续赛马动画' : 'Resume animation') : zh ? '暂停赛马动画' : 'Pause animation'
+  const screenLabel = expanded ? (zh ? '退出全屏' : 'Exit fullscreen') : (zh ? '全屏观赛' : 'View fullscreen')
+  const hint = zh ? '最新 BTC 区块驱动的动画，与开奖结果无关' : 'Art driven by the latest BTC block, independent of payouts'
+  const shown = paused ? race.tips : { btc, art }
   return (
-    <>
+    <div className="wind-world" ref={stage}>
       <canvas className="wind" ref={canvas} data-ckb={ckb} data-btc={btc} aria-hidden="true" />
       <button
         type="button"
@@ -93,7 +94,26 @@ export function RaceWind({ ckb, btc }: Tips) {
           <path fill="currentColor" d={paused ? 'M4 2 L14 8 L4 14 Z' : 'M3 2H6V14H3Z M10 2H13V14H10Z'} />
         </svg>
       </button>
-    </>
+      <div className="wind-controls">
+        {shown.btc != null && shown.art && (
+          <span className="wind-source" title={hint} aria-label={hint}>
+            <i>₿</i> #{shown.btc.toLocaleString('en-US')}
+            <span> · {shown.art.hash.slice(-6)}</span>
+          </span>
+        )}
+        {canExpand && (
+          <button className="wind-screen" type="button" title={screenLabel} aria-label={screenLabel} onClick={toggle}>
+            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7">
+              <path d={expanded ? 'M1 5H5V1 M11 1V5H15 M1 11H5V15 M11 15V11H15' : 'M6 2H2V6 M10 2H14V6 M2 10V14H6 M10 14H14V10'} />
+            </svg>
+          </button>
+        )}
+      </div>
+      {expanded && <div className="wind-caption">
+        {shown.art && <b>Coinbase · {shown.art.total.toLocaleString('en-US')} sat · {shown.art.outputs} {zh ? '个输出' : 'outputs'}</b>}
+        {shown.art ? hint : zh ? '赛道动画 · 未使用实时区块数据' : 'Illustration · no live block data'}
+      </div>}
+    </div>
   )
 }
 
