@@ -210,3 +210,47 @@ fn r94_legacy_periods_receive_numbers_in_opening_order() -> Result<()> {
     assert_eq!(cache::event(&db, "y", "1")?, 2);
     Ok(())
 }
+
+#[test]
+fn r94_batch_scan_uses_opening_height_across_pools_and_keeps_plans() -> Result<()> {
+    for reverse in [false, true] {
+        let db = cache::open(":memory:")?;
+        let first = hash(1);
+        let second = hash(2);
+        let reserved = hash(3);
+        assert_eq!(cache::plan(&db, &reserved, "1", 500, 70)?, 1);
+        let mut pools = [&first, &second];
+        if reverse {
+            pools.reverse();
+        }
+        for pool in pools {
+            for period in ["1", "2"] {
+                let height = match (pool == &first, period) {
+                    (true, "1") => 11,
+                    (false, "1") => 10,
+                    _ => 14,
+                };
+                let point = format!("{pool}:{period}");
+                let mut row = json!({"pool":pool,"period":period,"roundRef":point,"openingRef":point,"openingHeight":height});
+                cache::version(&db, &row, height, true)?;
+                row["roundRef"] = json!(format!("updated-{point}"));
+                cache::version(&db, &row, height + 1, false)?;
+            }
+        }
+        let plan = json!({"pool":reserved,"period":"1","roundRef":"z","openingRef":"z","openingHeight":20});
+        cache::version(&db, &plan, 20, true)?;
+        cache::checkpoint(&db, &tip(21))?;
+        assert_eq!(cache::event(&db, &second, "1")?, 2);
+        assert_eq!(cache::event(&db, &first, "1")?, 3);
+        assert_eq!(cache::event(&db, &first, "2")?, 4);
+        assert_eq!(cache::event(&db, &second, "2")?, 5);
+        assert_eq!(cache::event(&db, &reserved, "1")?, 1);
+        assert_eq!(cache::plans(&db)?, json!([]));
+        let point: String =
+            db.query_row("SELECT opening FROM opening_log WHERE event=2", [], |r| {
+                r.get(0)
+            })?;
+        assert_eq!(point, format!("{second}:1"));
+    }
+    Ok(())
+}

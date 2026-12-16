@@ -59,6 +59,27 @@ pub fn latest(db: &Connection) -> Result<Option<Anchor>> {
         .optional()?)
 }
 pub fn checkpoint(db: &Connection, a: &Anchor) -> Result<()> {
+    // The RPC scan walks an entire pool before starting the next. Assign unplanned
+    // event numbers only after all pools have contributed to this checkpoint.
+    let mut openings = db.prepare_cached(
+        "SELECT p.pool,p.period,p.height,COALESCE(json_extract(v.body,'$.openingRef'),v.point)
+         FROM periods p JOIN versions v ON v.id=(
+             SELECT id FROM versions WHERE pool=p.pool AND period=p.period
+             ORDER BY height,id LIMIT 1)
+         WHERE p.height>COALESCE((SELECT MAX(height) FROM checkpoints),-1) AND p.height<=?
+         ORDER BY p.height,p.pool,length(p.period),p.period",
+    )?;
+    let mut rows = openings.query([a.height])?;
+    while let Some(row) = rows.next()? {
+        register(
+            db,
+            &row.get::<_, String>(0)?,
+            &row.get::<_, String>(1)?,
+            row.get(2)?,
+            &row.get::<_, String>(3)?,
+        )?;
+    }
+
     db.execute(
         "INSERT INTO checkpoints VALUES (?,?,?,?)",
         params![a.height, a.hash, a.time_ms, a.median_ms],
@@ -257,11 +278,6 @@ pub fn version(db: &Connection, round: &Value, height: u64, opening: bool) -> Re
     let pool = round["pool"].as_str().context("pool")?;
     let period = round["period"].as_str().context("period")?;
     if opening {
-        let point = round["openingRef"]
-            .as_str()
-            .or_else(|| round["roundRef"].as_str())
-            .context("opening")?;
-        register(db, pool, period, height, point)?;
         db.execute(
             "INSERT INTO periods(pool,period,height) VALUES(?,?,?)",
             params![pool, period, height],
@@ -367,7 +383,7 @@ pub fn lobby(db: &Connection, pools: &[String], confirmations: u64) -> Result<Va
 pub fn backfill(db: &Connection) -> Result<()> {
     db.execute_batch(
         "INSERT OR IGNORE INTO schedule(pool,period,status)
-            SELECT pool,period,'observed' FROM periods ORDER BY height,id;
+            SELECT pool,period,'observed' FROM periods ORDER BY height,pool,length(period),period;
          INSERT OR IGNORE INTO opening_log(event,height,opening)
             SELECT s.event,p.height,COALESCE(json_extract(v.body,'$.openingRef'),v.point)
             FROM periods p JOIN schedule s USING(pool,period)

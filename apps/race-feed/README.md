@@ -79,3 +79,7 @@ race-feed cancel-plan "$PROFILE" "$CACHE" "$POOL_ID" "$PERIOD"
 The `plans` array on `/v1/snapshot` contains scheduled start seconds (`opens`), target height (`height`), pool ID, period and `event`. Retrying the same terms returns the same number. Cancellation reserves it. The observed opening supersedes the plan. The same number appears in `lobby`, `rounds` and `/v1/round`. Check funds against the pool ID, period and opening outpoint.
 
 First upgrade assigns existing periods in opening height and insertion order. Rewinds mark orphaned entries in `opening_log` and retain the number for replacement openings. Keep a SQLite online backup of the database. Replaying the chain alone cannot restore withdrawn announcements or the original reservation order. Preserve watch order to retain pool letters.
+
+### Rebuilding event numbers
+
+At each checkpoint the feed collects openings from all pools and assigns unreserved event numbers in CKB opening height order. Ties use ascending pool ID and numeric period. Existing numbers and reservations survive. A chain scan alone cannot reproduce announcements, cancellations or reorg history. Back up the index before switching databases and compare pool ID, period and opening outpoint for each event.
