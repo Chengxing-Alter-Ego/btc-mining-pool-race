@@ -57,3 +57,9 @@ export async function assertAccount(profile: SourceConfig, account: Connected) {
   if (!active() || script.hash() !== lockHash) throw Error('Wallet account changed')
   return script
 }
+
+// Recheck the original SDK entry margin after a long wallet prompt.
+export function assertTicketWindow(window: {deadline:number;seal:number;lead:number;target:number}, now:number, tip:number) {
+  if (now+60>=window.deadline || !entryFits(window.target,tip,window.lead,now,window.seal))
+    throw Error('The betting window closed while signing. No bet was sent.')
+}

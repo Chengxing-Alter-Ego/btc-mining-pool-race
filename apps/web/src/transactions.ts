@@ -4,7 +4,7 @@ import testnet4 from '../../../config/feed.example.json'
 import testnet3 from '../../../config/feed.testnet3.example.json'
 import type { SourceConfig } from './data/networks.ts'
 import type { RoundSummary } from './data/feed.ts'
-import { assertAccount, canWrite, type Connected } from './wallet.ts'
+import { assertAccount, assertTicketWindow, canWrite, type Connected } from './wallet.ts'
 
 async function session(source: SourceConfig, wallet: Connected) {
   const profile = source.key === 'testnet3' ? testnet3 : testnet4
@@ -19,12 +19,17 @@ async function session(source: SourceConfig, wallet: Connected) {
     return { d, lock }
   }
   const { d, lock } = await network()
-  async function submit(tx: ccc.Transaction, live: ccc.OutPoint) {
+  async function submit(tx: ccc.Transaction, live: ccc.OutPoint, window?: Parameters<typeof assertTicketWindow>[0]) {
     await network()
     const signed = await race.signChecked(tx, signer, 1000000n)
     await network()
     await race.loadBorn(client, live)
     await assertAccount(source, wallet)
+    if (window) {
+      const height = await btc.height()
+      await assertAccount(source,wallet)
+      assertTicketWindow(window, Math.floor(Date.now()/1000), height)
+    }
     const id = await client.sendTransaction(signed, 'passthrough')
     if (id !== signed.hash()) throw Error('Unexpected transaction id')
     return id
@@ -107,5 +112,7 @@ export async function place(source: SourceConfig, wallet: Connected, r: RoundSum
     choice,
     stake,
   )
-  return submit(tx, current.cell.outPoint)
+  return submit(tx, current.cell.outPoint, {
+    target: c.targetHeight, lead: c.leadBlocks, deadline: Number(c.betDeadline), seal: Number(c.sealDeadline & race.MASK),
+  })
 }
