@@ -111,6 +111,29 @@ fn main() -> Result<()> {
         }
         thread::sleep(Duration::from_secs(60));
     });
+    // Backfill in isolation. Neither entering a race nor refreshing the tip
+    // should wait for historical requests, even on a slow Esplora endpoint.
+    let shared = state.clone();
+    let bitcoin = cfg.clone();
+    thread::spawn(move || {
+        let mut cache: Vec<Value> = Vec::new();
+        loop {
+            let head = shared.read().unwrap().btc.clone();
+            if let Some(block) = head {
+                if cache.first().is_none_or(|v| v["hash"] != block["hash"]) {
+                    match bitcoin_feed::recent(&bitcoin, &block, &cache) {
+                        Ok(chain) => {
+                            cache = chain;
+                            shared.write().unwrap().recent = cache.clone();
+                        }
+                        Err(e) => eprintln!("Bitcoin history: {e}"),
+                    }
+                }
+            }
+            thread::sleep(Duration::from_secs(15));
+        }
+    });
+
     let shared = state.clone();
     let ckb = cfg.clone();
     thread::spawn(move || loop {

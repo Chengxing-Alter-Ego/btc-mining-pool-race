@@ -1,10 +1,13 @@
+import { formFor } from '../lib/form.ts'
+import { useReplay } from '../lib/useReplay.ts'
+import { BlockPlayback } from './BlockPlayback.tsx'
 import { useWallet } from '../walletContext.ts'
 import { confirmationText, silk } from '../lib/runners.ts'
 import { entryFits } from '../wallet.ts'
 import { SubmittedBets } from './SubmittedBets.tsx'
 import { RaceWallet } from './RaceWallet.tsx'
 import { canWrite } from '../wallet.ts'
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useState, useMemo } from 'react'
 import { useCopy } from '../copy/index.ts'
 import {
   isHash,
@@ -256,6 +259,10 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
   }
   const r = 'phase' in item ? item : undefined
   const active = state === f.active
+  const [paused, pause] = useState(false)
+  const form = useMemo(() => formFor(r?.groups ?? [], !r || stale ? [] : data.bitcoin.trail),[r,stale,data.bitcoin.trail])
+  const replay = useReplay(form,paused)
+  const field = r ? { rates: form.rates, hit: form.hits[replay.index] ?? null } : undefined
   return (
     <>
       <section
@@ -267,6 +274,10 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
       >
         <div className="art" />
         <RaceWind
+          key={roundId(item)}
+          field={field}
+          onPause={pause}
+          replayHeight={form.blocks[replay.index]?.height}
           ckb={!stale && data.status === 'ready' ? data.ckb.height : undefined}
           btc={!stale && data.bitcoin.status === 'ready' ? data.bitcoin.height : undefined}
           art={!stale && data.bitcoin.status === 'ready' ? data.bitcoin.art : undefined}
@@ -310,6 +321,7 @@ function Track({ item, data, stale, state, now, nearby, jump }: {
           </div>
         </div>
       </section>
+      {!paused && <BlockPlayback form={form} replay={replay} />}
       {details && (
         <Modal title={title} close={() => show(false)}>
           <div className="event-info">
@@ -353,6 +365,7 @@ function Round({
   const roster = useRead(hashes.length ? r.roundRef : null, data, async (signal) =>
     readRoster(await source.get('round?' + roundQuery(r), signal), r),
   )
+  const form = useMemo(() => formFor(r.groups, stale ? [] : data.bitcoin.trail),[r.groups,stale,data.bitcoin.trail])
   const finished = r.outcome !== 'waiting'
   const missedBeforeSeal = !finished && r.phase === 'open' && !stale && data.bitcoin.status === 'ready' &&
     data.bitcoin.height !== null && r.terms.leadBlocks !== undefined && data.bitcoin.height >= r.height - r.terms.leadBlocks
@@ -398,6 +411,10 @@ function Round({
                     <span className="support"><i style={{width: value ? width : '0%'}} /></span>
                     <span className="percent">{width}</span>
                     <strong>{formatCkb(value)}</strong>
+                    {!!form.blocks.length && <small className="history-score">
+                      {t.zh ? '近 ' + form.blocks.length + ' 块命中 ' : 'Recent matches '}
+                      <b>{form.counts[i]}/{form.blocks.length}</b> · {formatShare(BigInt(form.counts[i]), BigInt(form.blocks.length))}
+                    </small>}
                     <details>
                       <summary>{group.name || (t.zh ? '矿池脚本' : 'Payout scripts')} <Icon name="down" size={13} /></summary>
                       {group.scripts.map(s => <code key={s}>{s}</code>)}

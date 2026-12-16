@@ -2,7 +2,7 @@
 type Point = { x: number; y: number }
 // This seed drives the illustration only. No wager, roster or settlement data enters it.
 export type BlockArt = { hash: string; outputs: number; total: number }
-export type Tips = { ckb?: number; btc?: number | null; art?: BlockArt }
+export type Tips = { ckb?: number; btc?: number | null; art?: BlockArt; field?: { rates: number[]; hit: number | null } }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const clamp = (x: number) => min(1, max(0, x))
 function noise(n: number) {
@@ -16,15 +16,15 @@ export function blockSeed({ btc, art }: Tips) {
     n = Math.imul(n ^ ch.charCodeAt(0), 16777619)
   return n >>> 0
 }
-function horse(lane: number) {
-  return { x: 0.24 + lane * 0.235, v: 0, stride: lane * 0.33, effort: 0, reach: 1 }
+function horse(lane: number, count: number) {
+  return { x: 0.24 + lane * 0.47 / max(1,count-1), v: 0, stride: lane * 0.33, effort: 0, reach: 1 }
 }
 export function raceState(tips: Tips) {
   const seed = blockSeed(tips)
   return {
     seed, tips, previous: seed, age: 6, t: 0, distance: 0, speed: 1, surge: 0, spark: 0,
     scene: 0, elapsed: 0, duration: 5 + 4 * noise(seed), zoom: 1,
-    horses: [horse(0), horse(1), horse(2)],
+    horses: Array.from({length: tips.field?.rates.length || 3},(_,i) => horse(i,tips.field?.rates.length || 3)),
   }
 }
 type Race = ReturnType<typeof raceState>
@@ -32,6 +32,9 @@ type Race = ReturnType<typeof raceState>
 // Each leg of the pursuit has a new pace setter, gaps and camera distance. The horses
 // keep their momentum, contact phase and lane through cuts in the input stream.
 export function advance(r: Race, tips: Tips, dt: number) {
+  const count = tips.field?.rates.length || 3
+  if (r.horses.length !== count)
+    r.horses = Array.from({length:count},(_,i) => horse(i,count))
   const event = pulse(r.tips, tips)
   if (event === 2) r.surge = 1
   if (event === 1) r.spark = 1
@@ -46,8 +49,8 @@ export function advance(r: Race, tips: Tips, dt: number) {
       r.duration = 5 + 4 * noise(seed)
     }
   }
-  if (tips.ckb != null || tips.btc != null)
-    r.tips = { ckb: tips.ckb ?? r.tips.ckb, btc: tips.btc ?? r.tips.btc, art: tips.btc == null ? r.tips.art : tips.art }
+  if (tips.ckb != null || tips.btc != null || tips.field)
+    r.tips = { field: tips.field, ckb: tips.ckb ?? r.tips.ckb, btc: tips.btc ?? r.tips.btc, art: tips.btc == null ? r.tips.art : tips.art }
   r.age += dt
   r.t += dt
   r.surge = max(0, r.surge - dt / 4.5)
@@ -59,20 +62,26 @@ export function advance(r: Race, tips: Tips, dt: number) {
     r.duration = 4.8 + 5.4 * noise(r.seed + r.scene * 67)
   }
   const key = r.seed + r.scene * 313
-  const heat = r.seed + Math.floor(r.scene / 3) * 177
-  const leader = (Math.floor(noise(heat) * 3) + (r.scene % 3) * (noise(heat + 7) > 0.5 ? 1 : 2)) % 3
-  const chase = noise(key + 17) > 0.5 ? 1 : 2
+  const heat = r.seed + Math.floor(r.scene / count) * 177
+  const leader = (Math.floor(noise(heat) * count) + (r.scene % count) * (noise(heat + 7) > 0.5 ? 1 : count-1)) % count
+  const direction = noise(key + 17) > 0.5 ? 1 : -1
   const close = noise(key + 10)
   const pace = 0.81 + 0.35 * noise(key + 20) + 0.23 * r.surge + 0.07 * r.spark
   r.speed = lerp(r.speed, pace, 1 - Math.exp(-1.9 * dt))
   r.distance += dt * r.speed
   r.zoom = lerp(r.zoom, 0.84 + 0.23 * close + 0.055 * sin(r.t * 0.31), 1 - Math.exp(-0.8 * dt))
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < count; i++) {
     const h = r.horses[i]
-    const rank = i === leader ? 0 : i === (leader + chase) % 3 ? 1 : 2
-    const gap = rank === 0 ? 0 : rank === 1 ? 0.08 + 0.15 * (1 - close) : 0.31 + 0.14 * noise(key + 2)
-    const target = 0.712 - gap + 0.027 * sin(r.t * (0.69 + i * 0.09) + i * 3) +
-      0.011 * sin(r.t * 1.82 + i) + (i === leader ? 0.032 * r.surge : 0)
+    const rank = (count + direction * (i - leader)) % count
+    const gap = rank === 0 ? 0 : count === 3 && !tips.field ?
+      (rank === 1 ? 0.08 + 0.15 * (1 - close) : 0.31 + 0.14 * noise(key + 2)) :
+      (0.34 + 0.095 * (1 - close)) * rank / max(1,count-1)
+    // Long-term form shifts the baseline a little. The payment in the displayed
+    // block gives a short chase independent of the rotating leader.
+    const form = tips.field
+    const lift = (form?.rates[i] ?? 0) * 0.047 + (form?.hit === i ? 0.135 : 0)
+    const target = min(0.815,0.712 - gap + 0.027 * sin(r.t * (0.69 + i * 0.09) + i * 3) +
+      0.011 * sin(r.t * 1.82 + i) + (i === leader ? 0.032 * r.surge : 0) + lift)
     const accel = (target - h.x) * (1.4 + noise(key + 28 + i)) - 2.58 * h.v
     h.v += dt * accel
     h.x += dt * h.v
@@ -240,12 +249,13 @@ function hair(c: Pen, x: number, y: number, t: number, color: string, tail: bool
   }
 }
 const coats = [
-  ['#ff994d', '#99401b', '#3b1d20', '#ffdb96'],
-  ['#48ecff', '#207897', '#0d3144', '#c0ffff'],
   ['#d5fc53', '#586f3a', '#1a2b2a', '#f0ffb0'],
+  ['#48ecff', '#207897', '#0d3144', '#c0ffff'],
+  ['#ff994d', '#99401b', '#3b1d20', '#ffdb96'],
+  ['#c8afff', '#7655cb', '#271832', '#f5d6ff'],
 ]
 function runner(c: Pen, lane: number, time: number, step: number, effort = 0.5, reach = 1) {
-  const [edge, mid, shade, light] = coats[lane]
+  const [edge, mid, shade, light] = coats[lane % coats.length]
   const f = step * turn,
     rise = -(5.2 - 2.3 * effort) * cos(f - 0.75),
     pitch = sin(f - 1.5) * 0.065 + 0.054 * (effort - 0.4)
@@ -494,15 +504,19 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
   const span = min(w, 1024)
   const scale = min(1,span/658)
   const pan = 0.018*sin(0.6*r.t) + 0.018*cos(r.t*0.24)
-  for(let i=0;i<3;i++) {
+  const count = r.horses.length
+  const lanes = min(count, 6)
+  const first = count > lanes ? Math.floor(r.t / 9) * lanes % count : 0
+  for(let slot=0;slot<lanes;slot++) {
+    const i=(slot+first)%count
     const h = r.horses[i]
-    const k = (0.80 + 0.109*i) * scale * r.zoom
+    const k = (0.80 + 0.218*slot/max(1,lanes-1)) * scale * r.zoom * min(1,3.35/lanes)
     const x = w - span + span*(0.515 + (h.x-0.48)*0.97 + pan)
-    const y = 149 + i*35 + 2*sin(r.t*0.46+i)
+    const y = 219 - (lanes-1-slot) * min(49,96/max(1,lanes-1)) + 2*sin(r.t*0.46+i)
     c.save()
     c.translate(x,y)
     c.scale(k,k)
-    const color = coats[i][0]
+    const color = coats[i % coats.length][0]
     ellipse(c,{x:0,y:1},123,5,'#020612bd')
     line(c,-210,2,92,2,color+'57',1.5)
     const power = h.effort
@@ -519,6 +533,33 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
       c.stroke()
     }
     runner(c,i,r.distance + i*1.28,h.stride,h.effort,h.reach)
+    c.restore()
+  }
+  // Draw the numbers last so a closer runner cannot cover a saddle number.
+  if (r.tips.field) for(let slot=0;slot<lanes;slot++){
+    const i=(slot+first)%count, h=r.horses[i]
+    const k = (0.80 + 0.218*slot/max(1,lanes-1)) * scale * r.zoom * min(1,3.35/lanes)
+    const x = w - span + span*(0.515 + (h.x-0.48)*0.97 + pan)-13*k
+    const y = 219 - (lanes-1-slot)*min(49,96/max(1,lanes-1))+2*sin(r.t*0.46+i)-78*k
+    const color=coats[i%coats.length][0], boost=r.tips.field.hit===i
+    c.save()
+    c.translate(x,y)
+    const radius=min(12,max(8,12*k))
+    if (boost) {
+      halo(c,0,0,36,color)
+      c.beginPath()
+      c.arc(0,0,radius+4+sin(6*r.t),0,turn)
+      c.strokeStyle='#ffffff'
+      c.lineWidth=1.5
+      c.stroke()
+    }
+    ellipse(c,{x:0,y:0},radius+1.4,radius+1.4,'#071222')
+    ellipse(c,{x:0,y:0},radius,radius,color)
+    c.fillStyle='#071222'
+    c.font='italic 900 '+(radius*(i<9?1.32:1.08))+'px system-ui'
+    c.textAlign='center'
+    c.textBaseline='middle'
+    c.fillText(String(i+1),0,0.3)
     c.restore()
   }
   c.restore()

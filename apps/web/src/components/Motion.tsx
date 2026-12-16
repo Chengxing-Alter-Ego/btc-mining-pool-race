@@ -3,10 +3,10 @@ import { useCopy } from '../copy/index.ts'
 import { advance, paintRace, raceState, type Tips } from '../lib/gallop.ts'
 import { left } from '../lib/market.ts'
 
-export function RaceWind({ ckb, btc, art }: Tips) {
+export function RaceWind({ ckb, btc, art, field, onPause, replayHeight }: Tips & { onPause?: (value:boolean)=>void; replayHeight?:number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const tips = useRef<Tips>({ ckb, btc, art })
-  const [race] = useState(() => raceState({ ckb, btc, art }))
+  const tips = useRef<Tips>({ ckb, btc, art, field })
+  const [race] = useState(() => raceState({ ckb, btc, art, field }))
   const stage = useRef<HTMLDivElement>(null)
   const [expanded, expand] = useState(false)
   const [canExpand, enable] = useState(() => typeof document !== 'undefined' && !!document.fullscreenEnabled)
@@ -26,8 +26,8 @@ export function RaceWind({ ckb, btc, art }: Tips) {
   const [paused, pause] = useState(false)
   const zh = useCopy().zh
   useEffect(() => {
-    tips.current = { ckb, btc, art }
-  }, [ckb, btc, art])
+    tips.current = { ckb, btc, art, field }
+  }, [ckb, btc, art, field])
   useEffect(() => {
     const el = canvas.current
     if (!el || !window.matchMedia || !window.IntersectionObserver || !window.Path2D) return
@@ -88,7 +88,7 @@ export function RaceWind({ ckb, btc, art }: Tips) {
         aria-label={label}
         title={label}
         className="wind-toggle"
-        onClick={() => pause(!paused)}
+        onClick={() => { pause(!paused); onPause?.(!paused) }}
       >
         <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
           <path fill="currentColor" d={paused ? 'M4 2 L14 8 L4 14 Z' : 'M3 2H6V14H3Z M10 2H13V14H10Z'} />
@@ -110,7 +110,8 @@ export function RaceWind({ ckb, btc, art }: Tips) {
         )}
       </div>
       {expanded && <div className="wind-caption">
-        {shown.art && <b>Coinbase · {shown.art.total.toLocaleString('en-US')} sat · {shown.art.outputs} {zh ? '个输出' : 'outputs'}</b>}
+        {!paused && replayHeight && <b>{zh ? '回看区块' : 'Replay block'} #{replayHeight.toLocaleString('en-US')} · {field?.hit == null ? (zh?'无命中':'No match') : '#' + (field.hit+1) + (zh?' 加速':' surges')}</b>}
+        {shown.art && <b>Coinbase · BTC #{shown.btc?.toLocaleString('en-US')} · {shown.art.total.toLocaleString('en-US')} sat · {shown.art.outputs} {zh ? '个输出' : 'outputs'}</b>}
         {shown.art ? hint : zh ? '赛道动画 · 未使用实时区块数据' : 'Illustration · no live block data'}
       </div>}
     </div>

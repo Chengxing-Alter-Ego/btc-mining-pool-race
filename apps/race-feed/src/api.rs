@@ -26,6 +26,7 @@ pub struct Health {
     pub checked: u64,
     pub failed: bool,
     pub btc: Option<Value>,
+    pub recent: Vec<Value>,
     pub btc_checked: u64,
     pub btc_failed: bool,
 }
@@ -51,7 +52,17 @@ impl Health {
         } else {
             "ready"
         };
-        json!({"status":status,"checkedAt":self.btc_checked,"block":self.btc})
+        let recent = match (&self.btc, self.recent.first()) {
+            (Some(block), Some(first)) if status == "ready" && block["hash"] == first["hash"] => {
+                self.recent.as_slice()
+            }
+            _ => &[],
+        };
+        let mut view = json!({"status":status,"checkedAt":self.btc_checked,"block":self.btc});
+        if !recent.is_empty() {
+            view["recent"] = json!(recent);
+        }
+        view
     }
 }
 type Params<'a> = BTreeMap<&'a str, &'a str>;

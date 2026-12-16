@@ -117,3 +117,92 @@ pub fn judge(round: &Value, observed: &Value) -> Result<Value> {
     out["proofStatus"] = json!("unverified");
     Ok(out)
 }
+
+// Newest first. The window is optional display data. A freshly read parent is
+// the only way into a cached suffix, including after a same-height replacement.
+fn history(
+    head: &Value,
+    cache: &[Value],
+    mut parent: impl FnMut(&Value) -> Result<Value>,
+) -> Result<Vec<Value>> {
+    let mut result = Vec::with_capacity(12);
+    let mut current = head.clone();
+    loop {
+        let h = current["height"].as_u64().context("history height")?;
+        if let Some(i) = cache
+            .iter()
+            .position(|b| b["hash"] == current["hash"] && b["height"] == h)
+        {
+            result.extend(cache[i..].iter().take(12 - result.len()).cloned());
+            break;
+        }
+        let mut row = json!({"height":h,"hash":current["hash"],"outputs":current["outputs"],"total":current["total"]});
+        if result.len() == 11 || h == 0 {
+            result.push(row);
+            break;
+        }
+        let previous = parent(&current)?;
+        ensure!(previous["height"] == h - 1, "history gap");
+        row["parent"] = previous["hash"].clone();
+        result.push(row);
+        current = previous;
+    }
+    Ok(result)
+}
+
+pub fn recent(cfg: &Network, head: &Value, cache: &[Value]) -> Result<Vec<Value>> {
+    history(head, cache, |current| {
+        let id = txt(&current["hash"])?;
+        hash(id)?;
+        let header: bitcoin::block::Header =
+            deserialize(&hex::decode(get(cfg, &format!("block/{id}/header"))?)?)?;
+        ensure!(
+            header.block_hash().to_string() == id,
+            "history block mismatch"
+        );
+        let parent = header.prev_blockhash.to_string();
+        let height = u32::try_from(current["height"].as_u64().context("history height")?)?;
+        if let Some(row) = cache
+            .iter()
+            .find(|b| b["hash"] == parent && b["height"] == height - 1)
+        {
+            return Ok(row.clone());
+        }
+        let txid = get(cfg, &format!("block/{parent}/txid/0"))?;
+        hash(&txid)?;
+        let raw = hex::decode(get(cfg, &format!("tx/{txid}/hex"))?)?;
+        block(height - 1, &parent, &txid, &raw)
+    })
+}
+
+#[cfg(test)]
+mod trail_tests {
+    use super::*;
+    fn fixture(n: u32) -> Value {
+        json!({"hash":format!("{n:064x}"), "height":n, "outputs":[],"total":"0", "raw":"not sent"})
+    }
+    #[test]
+    fn r94_follows_parents_reuses_only_linked_history_and_bounds_the_window() {
+        let first = history(&fixture(17), &[], |b| {
+            Ok(fixture(b["height"].as_u64().unwrap() as u32 - 1))
+        })
+        .unwrap();
+        assert_eq!(first.len(), 12);
+        assert_eq!(first[11]["height"], 6);
+        assert!(first.iter().all(|v| v.get("raw").is_none()));
+        let mut calls = 0;
+        let next = history(&fixture(18), &first, |_| {
+            calls += 1;
+            Ok(fixture(17))
+        })
+        .unwrap();
+        assert_eq!(calls, 1);
+        assert_eq!(next[11]["height"], 7);
+        let mut fork = fixture(18);
+        fork["hash"] = json!("f".repeat(64));
+        let replaced = history(&fork, &next, |_| Ok(fixture(17))).unwrap();
+        assert_eq!(replaced[0]["hash"], fork["hash"]);
+        assert_eq!(replaced[0]["parent"], next[1]["hash"]);
+        assert!(history(&fork, &next, |_| Ok(fixture(16))).is_err());
+    }
+}

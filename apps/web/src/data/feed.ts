@@ -1,3 +1,4 @@
+import { readTrail } from '../lib/form.ts'
 import type { BetState } from './types.ts'
 
 // Decode only the fields used by the read-only player. A bad reply must never
@@ -165,6 +166,7 @@ export function readSnapshot(value: unknown) {
   const block = btc.block === null ? null : record(btc.block)
   const bitcoin = {
     art: blockArt(block),
+    trail: btc.status === 'ready' ? readTrail(block,btc.recent) : [],
     status: oneOf(btc.status, 'ready', 'stale', 'unavailable'),
     height: block === null ? null : number(block.height),
     checkedAt: seconds(btc.checkedAt),
