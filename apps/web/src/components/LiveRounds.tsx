@@ -3,7 +3,7 @@ import { formFor } from '../lib/form.ts'
 import { useReplay } from '../lib/useReplay.ts'
 import { BlockPlayback } from './BlockPlayback.tsx'
 import { useWallet } from '../walletContext.ts'
-import { confirmationText, silk } from '../lib/runners.ts'
+import { confirmationText, silk, targetMargin } from '../lib/runners.ts'
 import { entryFits } from '../wallet.ts'
 import { SubmittedBets } from './SubmittedBets.tsx'
 import { RaceWallet } from './RaceWallet.tsx'
@@ -590,6 +590,7 @@ function Target({ r, data, source, stale }: Selected & { stale: boolean }) {
           <p>
             {t.depth} · {block.depth >= r.terms.resultDepth ? (t.zh ? '已达标' : 'Reached') : (r.terms.resultDepth - block.depth) + (t.zh ? ' 块后达标' : ' more blocks')}
           </p>
+          <p>{targetMargin(block, t.zh)}</p>
           {block.groupSats.map((sats, i) => (
             <p key={i}>
               {silk(i,t.zh)} #{i + 1} · {formatBtc(sats)} · {formatShare(sats, block.total)}

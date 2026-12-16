@@ -54,6 +54,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | Race card | One ticket board shows each horse, admitted stake share, pending entries, refunds and payouts. Expand a runner to inspect the registered scripts. |
 | Bitcoin replay | Each runner follows its registered script group. Replay up to 12 linked coinbase payments. Historical share affects pace, never settlement. |
 | Race results | Each payout names the winning horse and shows the paid amount from the settlement outputs. Refunded horses rest. The connected testnet address shows its available CKB. Tickets are rechecked after signing. |
+| Target block | The provisional Bitcoin observation shows the 90% threshold in satoshis and how far a single leading horse fell short. |
 | [Blockrace](apps/web/README.md) | Testnet3, Testnet4, read-only mainnet and isolated Playground. The CCC wallet picker accepts fee-rate wrappers of the configured testnet client and verifies the selected account. |
 | Schedule | Practice and live races share filters, search and navigation. The feed stores event numbers. Pool letters follow watch order. Receipts retain the on-chain pool ID and period. Unplanned races are numbered by opening height. Live events stay together in a responsive six-column grid. Other events are paged. |
 | Bet receipts | Follow submissions into the roster by pool, period and Bet output. The ticket checks the Bitcoin commitment window before prompting the wallet. |
