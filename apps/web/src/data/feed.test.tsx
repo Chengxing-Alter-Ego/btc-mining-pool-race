@@ -137,6 +137,8 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
       remainingCarry: '9007229254740994',
     }
     const view = html({ ...live, lobby: [], rounds: { ...page, items: [item] } })
+    expect(view).toContain('class="wind"')
+    expect(view).not.toContain('live-ticket')
     expect(view).toContain(t.feed.outcome.carry)
     expect(view).toContain(t.feed.retained)
     expect(view).toContain(hash('6'))
@@ -322,7 +324,10 @@ describe.each(languages)('R-94: deployed testnet entry (%s)', (lang) => {
     const html = view(1, 100)
     expect(html).toContain('data-ckb="' + live.ckb.height + '"')
     expect(html).toContain('data-btc="' + live.bitcoin.block.height + '"')
-    expect(view(1, 100, true)).not.toContain('class="wind"')
+    const delayed = view(1, 100, true)
+    expect(delayed).toContain('class="wind"')
+    expect(delayed).not.toContain('data-ckb="')
+    expect(delayed).not.toContain('data-btc="')
     expect(html).toContain('live-ticket')
     expect(html).toContain(t.feed.active)
     expect(html).not.toContain(t.readOnly)

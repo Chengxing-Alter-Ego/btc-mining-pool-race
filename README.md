@@ -53,7 +53,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | [Blockrace](apps/web/README.md) | Testnet3, Testnet4, read-only mainnet and isolated Playground. UniSat transactions require a configured testnet. |
 | Pool lobby | Pool letters follow the configured watch order. Active periods and past results are separate. Links and receipts retain the full on-chain pool ID and period. |
 | Bet receipts | Follow submissions into the roster by pool, period and Bet output. The ticket checks the Bitcoin commitment window before prompting the wallet. |
-| Track | An animated gallop reacts to CKB and Bitcoin height changes. It can be paused, respects reduced motion and never forecasts the result. |
+| Track | The gallop continues across periods and results. Only fresh CKB and Bitcoin heights trigger pulses. It can be paused, respects reduced motion and never forecasts the result. |
 | Live tickets | Show available rounds first, distinguish full and closed rosters, share a pool and period link and check the stake before opening UniSat. |
 | Player Q&A | Open Q&A in the header in Playground or on a network to check roster inclusion, results, payouts, carry and refunds. |
 

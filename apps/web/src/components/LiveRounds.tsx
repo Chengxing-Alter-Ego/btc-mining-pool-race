@@ -204,6 +204,7 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
           {past.length ? cards(past) : <p className="pool-empty">{f.noResults}</p>}
         </details>
       </section>
+      {r && <Track r={r} data={data} stale={stale || !!delayed} state={status(r)} />}
       {r && (
         <Round
           key={roundId(r)}
@@ -214,6 +215,58 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
         />
       )}
     </>
+  )
+}
+
+function Track({ r, data, stale, state }: Pick<Selected, 'r' | 'data'> & { stale: boolean; state: string }) {
+  const t = useCopy(), f = t.feed
+  const finished = r.outcome !== 'waiting'
+  return (
+  <section
+    className="hero"
+    data-round={roundId(r)}
+    data-open={state === f.active}
+    data-stale={stale}
+    aria-label={t.total}
+  >
+    <div className="art" />
+    <RaceWind
+      ckb={!stale && data.status === 'ready' ? data.ckb.height : undefined}
+      btc={!stale && data.bitcoin.status === 'ready' ? data.bitcoin.height : undefined}
+    />
+    <div className="speed" />
+    <div className="hero-content">
+      <div className="eyebrow">
+        <span className="status">
+          <i />
+          {state}
+        </span>
+        <span>{eventName({ pool: poolCode(r.pool, data.pools), period: r.period }, t.zh)}</span>
+      </div>
+      <h1>{finished ? f.pastPot : t.total}</h1>
+      <div className="jackpot">
+        <span>{ckbValue(r.fresh + r.carry)}</span>
+        <em>CKB</em>
+      </div>
+      <div className="split">
+        {t.carried} <b>{formatCkb(r.carry)}</b>
+        <i>+</i>
+        {t.fresh} <b>{formatCkb(r.fresh)}</b>
+      </div>
+      <div className="meta">
+        <span>
+          <Icon name="block" size={16} />
+          {t.target} <b>#{formatInt(r.height)}</b>
+        </span>
+        <span>
+          {t.roster}{' '}
+          <b>
+            {r.count} / {r.terms.maxBets}
+          </b>
+        </span>
+      </div>
+    </div>
+  </section>
   )
 }
 
@@ -244,50 +297,6 @@ function Round({
   const finished = r.outcome !== 'waiting'
   return (
     <>
-      <section
-        className="hero"
-        data-round={roundId(r)}
-        data-open={state === f.active}
-        data-stale={stale}
-        aria-label={t.total}
-      >
-        <div className="art" />
-        {!stale && !finished && data.status === 'ready' && data.bitcoin.status === 'ready' && (
-          <RaceWind ckb={data.ckb.height} btc={data.bitcoin.height} />
-        )}
-        <div className="speed" />
-        <div className="hero-content">
-          <div className="eyebrow">
-            <span className="status">
-              <i />
-              {state}
-            </span>
-            <span>{eventName({ pool: poolCode(r.pool, data.pools), period: r.period }, t.zh)}</span>
-          </div>
-          <h1>{finished ? f.pastPot : t.total}</h1>
-          <div className="jackpot">
-            <span>{ckbValue(r.fresh + r.carry)}</span>
-            <em>CKB</em>
-          </div>
-          <div className="split">
-            {t.carried} <b>{formatCkb(r.carry)}</b>
-            <i>+</i>
-            {t.fresh} <b>{formatCkb(r.fresh)}</b>
-          </div>
-          <div className="meta">
-            <span>
-              <Icon name="block" size={16} />
-              {t.target} <b>#{formatInt(r.height)}</b>
-            </span>
-            <span>
-              {t.roster}{' '}
-              <b>
-                {r.count} / {r.terms.maxBets}
-              </b>
-            </span>
-          </div>
-        </div>
-      </section>
       <div className="round-trace" role="status">
         <b>{state}</b>
         <span>
