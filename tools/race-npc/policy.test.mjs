@@ -126,3 +126,12 @@ test("R-92 | check payout, period, stake, horse, network fee and inputs before b
   ])
     assert.throws(() => auditBet(cfg, round, p, "a", { ...data, ...change }));
 });
+
+test("R-92 | five players select distinct entries across a larger field", () => {
+  for (const size of [5, 6, 12, 16, 32]) {
+    const picks = choices(cfg, { ...round, groups: Array(size).fill({}) });
+    assert.equal(picks.length, 5);
+    assert.equal(new Set(picks.map(p => p.choice)).size, 5);
+    assert.ok(picks.every(p => p.choice >= 0 && p.choice < size));
+  }
+});

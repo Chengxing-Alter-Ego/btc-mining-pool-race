@@ -139,7 +139,7 @@ if (verb === "map") {
       targetHeight: height,
       leadBlocks: p.leadBlocks,
       resultDepth: p.resultDepth,
-      poolMapHash: ccc.hashCkb(r.poolMap.encode(m)),
+      poolMapHash: ccc.hashCkb(r.checkedPoolMap(m)),
       poolCount: m.length,
       minStake: BigInt(p.minStakeShannons),
       maxBets: p.maxBets,

@@ -23,6 +23,18 @@ The first command pair samples Testnet3, the second Testnet4. If Esplora require
 
 A group scores one block when its script receives at least 90% of all positive coinbase outputs. Inspect the exact scripts, sample boundaries, ending hash and Molecule map hash. Names and tags are optional hex-encoded text. A label is not evidence of pool ownership. If changing the grouping, recompute the hash before publishing it.
 
+## Check the pool map before opening
+
+After building the SDK, check the generated JSON offline. You can substitute the path to the operator's `wide-map.json`.
+
+```sh
+node race-sdk/check-map.mjs build/map.json
+```
+
+The check prints group and script counts, `mapBytes`, `remainingBytes` and `poolMapHash`. Map generation also reports used and remaining bytes. Register 2–32 groups with distinct scripts. The 4,096-byte limit covers the complete Molecule encoding of the mining payout scripts, optional names, tags and framing. The witness tag, player locks and display names and colours on the track are excluded. With one script per group and no labels or tags, 32 groups occupy 1,988 bytes for P2WPKH or 2,372 bytes for P2TR.
+
+Excess size or a stale stored hash makes the check exit with an error. For a fresh map, shorten optional names or tags first, then verify all scripts and the new hash. The tool never drops scripts to fit. A carry requires the original map.
+
 ## Prepare a transaction
 
 Use `node race-sdk/race.mjs ACTION config/feed.local.json build/job.json`. Without `--send` the result is a proposal that still needs funding and a signature where applicable. Outpoints use `0x<64 lowercase hex digits>:0`. A pool identifier is the 32-byte type args. Amounts and fees are decimal strings in shannons, except for Bitcoin amounts in satoshis. Use an empty, plain secp funding cell controlled by the operator.

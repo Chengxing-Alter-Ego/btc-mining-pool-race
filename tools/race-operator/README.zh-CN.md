@@ -27,7 +27,7 @@ cp -n deployments/testnet3-v4/{testnet3,feed.testnet3}.json "$RUN/"
 | [policy.json](testnet3.example.json) | targets 的 A、B 对应 feed.watch.pools 的第 1、2 项，值是各自上一期的全局场次号。firstJob 是下一场的全局编号，须与大厅一致。示例中的 1、2、3 仅演示编号。 |
 | testnet3.json、feed.testnet3.json | 部署清单和只读服务的同一份池顺序。启动会核对网络、创世块与固定的测试网端点。导入还会核对代码输出和锁。 |
 | map-A.json、map-B.json | 为每个目标池提供上一期实际登记的 map 和 poolMapHash。保留生成结果，不能凭收款地址名称还原。 |
-| wide-map.json | 按 [SDK 采样命令](../../race-sdk/README.zh-CN.md)生成下次无滚存时使用的映射。有滚存时沿用原映射和名额。 |
+| wide-map.json | 按 [SDK 采样命令](../../race-sdk/README.zh-CN.md)生成下次无滚存时使用的映射。在仓库根目录用 `node race-sdk/check-map.mjs /path/to/wide-map.json` 核对编码大小和哈希。有滚存时沿用原映射和名额。 |
 | npc.json | 可选。先按[测试玩家指南](../race-npc/README.zh-CN.md)构建并填入五个独立账户的锁哈希，再把 policy.json 的 npc 设为 true。默认不启动玩家。 |
 
 将环境变量 `CREDENTIALS_DIRECTORY` 指向仓库外的凭据目录，服务管理器也可以在启动时挂载。主办方使用 `operator.key`，开启测试玩家时另需 `player1.key` 至 `player5.key`。每个文件为 32 字节二进制，仅所有者可读，限专用测试账户。切勿把凭据写进 JSON、命令行、镜像或日志。

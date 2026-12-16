@@ -1,3 +1,4 @@
+import { MAX_RUNNERS } from '../lib/runners.ts'
 import { readTrail } from '../lib/form.ts'
 import type { BetState } from './types.ts'
 
@@ -82,10 +83,13 @@ function summary(value: unknown) {
     check(scripts.length > 0 && scripts.every((s) => /^0x([0-9a-f]{2})+$/.test(s)))
     return { name: text(group.name), scripts }
   })
+  const scripts = groups.flatMap(g => g.scripts)
+  check(new Set(scripts).size === scripts.length)
+  check(terms.poolCount === undefined || terms.poolCount === groups.length)
   const stakes = list(r.stakes).map(amount)
   const fresh = amount(r.fresh)
   check(
-    groups.length > 0 && groups.length === stakes.length && stakes.reduce((sum, n) => sum + n, 0n) === fresh,
+    groups.length >= 2 && groups.length <= MAX_RUNNERS && groups.length === stakes.length && stakes.reduce((sum, n) => sum + n, 0n) === fresh,
   )
   const phase = oneOf(r.phase, 'open', 'sealed', 'refundPending', 'ready', 'closed')
   const outcome = oneOf(r.outcome, 'waiting', 'prize', 'refund', 'carry', 'cancelled')
@@ -216,7 +220,7 @@ export function readSnapshot(value: unknown) {
   }
 }
 export type Snapshot = ReturnType<typeof readSnapshot>
-export type BetScope = RoundKey | { lockHash: string }
+export type BetScope = (RoundKey & { groups?: RoundSummary['groups'] }) | { lockHash: string }
 export function readBets(value: unknown, scope: BetScope) {
   const { v, status } = reply(value)
   const bets = page(v, (item) => {
@@ -225,6 +229,8 @@ export function readBets(value: unknown, scope: BetScope) {
       period = decimal(b.period),
       lockHash = hash(b.lockHash)
     check('lockHash' in scope ? lockHash === scope.lockHash : pool === scope.pool && period === scope.period)
+    const choice = number(b.choice)
+    check(choice < ('lockHash' in scope ? MAX_RUNNERS : scope.groups?.length ?? MAX_RUNNERS))
     const state: BetState = oneOf(
       b.state,
       'locked',
@@ -252,7 +258,7 @@ export function readBets(value: unknown, scope: BetScope) {
       transaction,
       outputIndex,
       stake: amount(b.stake),
-      choice: number(b.choice),
+      choice,
       outpoint: point(b.outpoint),
       refundAfter: seconds(b.refundAfter),
     }

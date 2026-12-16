@@ -78,13 +78,13 @@ async function run() {
     assert.equal(a.carry, BigInt(read(past + old + "result.json").carry));
     const currentMap = read(past + (old + "map.json"));
     assert.equal(
-      ccc.hashCkb(r.poolMap.encode(currentMap.map)),
+      ccc.hashCkb(r.checkedPoolMap(currentMap.map)),
       a.config.poolMapHash,
     );
     const mapping = !a.carry ? read("wide-map.json") : currentMap;
     assert.equal(
       mapping.poolMapHash,
-      ccc.hashCkb(r.poolMap.encode(mapping.map)),
+      ccc.hashCkb(r.checkedPoolMap(mapping.map)),
     );
     const bh = await btc.height(),
       probeAt = await probe(bh - 14, d.spvTypeHash);

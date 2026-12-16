@@ -100,7 +100,7 @@ if (p.npc) {
   out.set("ui-address.json", players);
 }
 const checkMap = (value) => {
-  const digest = ccc.hashCkb(r.poolMap.encode(value.map));
+  const digest = ccc.hashCkb(r.checkedPoolMap(value.map));
   assert.equal(digest, value.poolMapHash);
   return digest;
 };

@@ -350,3 +350,66 @@
   color: #c8d4e2;
 }
 .wind-caption b { display: block; color: #fff; margin-bottom: 4px; }
+
+/* Reserve a full camera frame. At narrow widths track and pot stack vertically. */
+.track-camera {
+  display:none;
+  position:absolute;
+  z-index:2;
+  top:14px;
+  right:14px;
+  align-items:center;
+  gap:7px;
+  pointer-events:auto;
+  border-radius:18px;
+  padding:6px 11px;
+  background:#09131fea;
+  border:1px solid #ffffff42;
+  color:#f3f7fa;
+  font:650 12px/1.4 var(--num);
+}
+.track-camera svg,.track-camera[data-pinned=true] { color:var(--silk,#e4fa86); }
+.track-camera i { font-style:normal;line-height:1; }
+.track-camera select { position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer; }
+.track-camera:focus-within { outline:2px solid white;outline-offset:3px; }
+.wind[data-painted] ~ .track-camera { display:inline-flex; }
+.wind-world:fullscreen .track-camera { right:auto;left:16px;top:16px; }
+.wind-world:fullscreen .wind-caption { max-width:calc(100% - 28px); }
+.wind-world[data-field-size]:not(:fullscreen) .wind {
+  width:66%;
+  mask-image:linear-gradient(90deg,transparent,#000 13%);
+}
+.live-player .hero:has(.wind-world[data-field-size] .wind[data-painted]) .speed {
+  background:linear-gradient(90deg,#0d1217 0%,#0d1217ed 30%,transparent 41%);
+}
+.live-player .hero:has(.wind-world[data-field-size] .wind[data-painted]) .hero-content {
+  width:42%;
+  pointer-events:none;
+}
+.live-player .hero-content button { pointer-events:auto; }
+@media (max-width:1000px) {
+  .wind-world[data-field-size]:not(:fullscreen) .wind {
+    width:100%;
+    height:clamp(192px,46vw,280px);
+    mask-image:linear-gradient(to top,transparent,#000 6%);
+  }
+  .wind-world[data-packed=true]:not(:fullscreen) .wind { height:clamp(220px,50vw,300px); }
+  .live-player .hero:has(.wind-world[data-field-size] .wind[data-painted]) {
+    display:flex;align-items:flex-end;padding-top:clamp(192px,46vw,280px);
+  }
+  .live-player .hero:has(.wind-world[data-packed=true] .wind[data-painted]) { padding-top:clamp(220px,50vw,300px); }
+  .live-player .hero:has(.wind-world[data-field-size] .wind[data-painted]) .hero-content { width:100%;padding-top:12px; }
+  .live-player .hero:has(.wind-world[data-field-size] .wind[data-painted]) .speed { background:none; }
+  .wind-world[data-field-size] .track-camera { top:8px;left:8px;right:auto;gap:4px;font-size:11px;padding:6px 8px; }
+  .wind-world[data-field-size] .wind-controls { top:8px;right:46px;bottom:auto; }
+  .wind-world[data-field-size] .wind-toggle { top:8px;right:8px;bottom:auto; }
+}
+@media(max-width:400px){
+  .wind-world[data-field-size] .wind-source span {display:none}
+  .wind-world[data-field-size] .wind-source {padding:0 5px;font-size:10px}
+  .track-camera svg {display:none}
+}
+@media (prefers-reduced-motion:reduce) {
+  .wind-world[data-field-size] .wind[data-painted] { opacity:1; }
+  .hero:has(.wind-world[data-field-size] .wind[data-painted]) .art { visibility:hidden; }
+}

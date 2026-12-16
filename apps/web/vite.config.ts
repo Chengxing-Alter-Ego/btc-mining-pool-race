@@ -12,7 +12,7 @@ export default defineConfig({
         for (const file of Object.values(bundle)) {
           if (file.type !== 'chunk') continue
           for (const id of Object.keys(file.modules)) {
-            if (/\/src\/(?:data\/sample\/|Playground\.tsx|practice\.css)/.test(id)) {
+            if (/\/src\/(?:data\/sample\/|preview\/|Playground\.tsx|practice\.css)/.test(id)) {
               this.error('Practice code in a production build: ' + id)
             }
           }

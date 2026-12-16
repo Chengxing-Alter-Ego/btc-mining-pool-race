@@ -4,6 +4,8 @@ import {
   nextAction,
   processPools,
   groupScripts,
+  poolMap,
+  checkedPoolMap,
   scanStart,
 } from "../dist/index.js";
 const state = {
@@ -99,4 +101,33 @@ test("rank scripts by blocks paying at least 90 percent of all positive outputs"
     ),
     ["0x51", "0x52"],
   );
+});
+
+test("R-94 | 32 distinct scripts fit, tied hits are ordered and option 33 is rejected", () => {
+  const blocks = Array.from({ length: 32 }, (_, i) => [
+    { script: "0x0014" + (32 - i).toString(16).padStart(40, "0"), amount: 100n },
+  ]);
+  const mapping = groupScripts(blocks, 32);
+  assert.equal(mapping.length, 32);
+  assert.equal(mapping[31].scripts[0], blocks[0][0].script);
+  assert.ok(poolMap.encode(mapping).length <= 4096);
+  assert.throws(() => groupScripts(blocks, 33), /option limit/);
+});
+
+test("R-94 | exact 4096-byte budget includes labels and rejects overflow without dropping a script", () => {
+  const map = ["0x51", "0x52"].map(script => ({ name: "0x", tags: [], scripts: [script] }));
+  map[0].tags = ["0x01"];
+  map[0].name = "0x" + "61".repeat(4096 - poolMap.encode(map).length);
+  assert.deepEqual(checkedPoolMap(map), poolMap.encode(map));
+  map[0].name += "61";
+  assert.throws(() => checkedPoolMap(map), /4097.*4096.*1 byte/);
+  assert.equal(map[1].scripts[0], "0x52");
+  map[0].name = "0x";
+  map[1].scripts = ["0x51"];
+  assert.throws(() => checkedPoolMap(map), /invalid map/);
+});
+
+test("R-94 | the same script in two hex spellings still counts as a duplicate", () => {
+  const map = ["0x6a", "0x6A"].map(script => ({ name: "0x", tags: [], scripts: [script] }));
+  assert.throws(() => checkedPoolMap(map), /invalid map/);
 });

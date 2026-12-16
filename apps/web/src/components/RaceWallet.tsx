@@ -1,4 +1,4 @@
-import { silk } from '../lib/runners.ts'
+import { kit, silk } from '../lib/runners.ts'
 import { useWallet } from '../walletContext.ts'
 import { useId, useState } from 'react'
 import { useCopy } from '../copy/index.ts'
@@ -7,7 +7,7 @@ import { stakeAmount } from '../wallet.ts'
 import type { SourceConfig } from '../data/networks.ts'
 import type { RoundSummary } from '../data/feed.ts'
 
-type Action = { round: RoundSummary; sent: (hash: string) => void } | { point: string } | { lookup: (hash: string) => void }
+type Action = { round: RoundSummary; follow?: (choice: number) => void; sent: (hash: string) => void } | { point: string } | { lookup: (hash: string) => void }
 export function RaceWallet(props: Action & { profile: SourceConfig }) {
   const { current, connect } = useWallet()
   const zh = useCopy().zh
@@ -50,16 +50,18 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
       {round && (
         <>
           <h2>{zh ? '选赛马' : 'Pick your horse'}</h2>
-          <div className="pick-list" role="group" aria-label={zh ? '赛马' : 'Horses'}>
+          <div className="pick-list" data-large={round.groups.length > 6} role="group" aria-label={zh ? '赛马' : 'Horses'}>
             {round.groups.map((g, i) => (
               <button
                 key={i}
                 type="button"
                 disabled={busy}
                 aria-pressed={choice === i}
-                data-index={i % 4}
+                style={kit(i)}
+                title={'#'+(i+1)+' '+silk(i,zh)+' · '+formatCkb(round.stakes[i])}
                 onClick={() => {
                   pick(i)
+                  if ('round' in props) props.follow?.(i)
                   set('')
                 }}
               >
@@ -74,6 +76,10 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
               </button>
             ))}
           </div>
+          {round.groups.length > 6 && <div className="chosen-runner" style={kit(choice)}>
+            <b>#{choice+1} {silk(choice,zh)}</b>
+            <span>{round.groups[choice]?.name || (zh ? '已入围' : 'Admitted')} · {formatCkb(round.stakes[choice])}</span>
+          </div>}
           <label htmlFor={id}>{zh ? '下注金额' : 'Stake'}</label>
           <div className="ticket-field">
             <input

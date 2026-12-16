@@ -23,6 +23,18 @@ node race-sdk/race.mjs map config/feed.example.json build/sample.json > build/ma
 
 一个脚本收到该块 coinbase 所有正金额输出总和的至少九成，计为一次。核对脚本、取样区间、末块哈希和 Molecule 映射哈希。名称与标签可用十六进制文本登记，标签不能证明矿池归属。人工调整分组后须重新计算哈希。
 
+## 开局前检查矿池映射
+
+在 SDK 构建后用上一步生成的 JSON 离线核对，也可将路径换为主办方的 `wide-map.json`。
+
+```sh
+node race-sdk/check-map.mjs build/map.json
+```
+
+命令输出组数、脚本数、`mapBytes`、`remainingBytes` 和 `poolMapHash`。生成映射时也会输出占用与剩余字节数。每期允许 2 至 32 组，脚本不能重复。4,096 字节上限按整张表的 Molecule 编码计算，包含矿池脚本、可选名称、标签和编码开销，不含 witness 标记、用户收款锁及前端马名和颜色。32 组各登记一个脚本且名称和标签为空时，P2WPKH 共占 1,988 字节，P2TR 共占 2,372 字节。
+
+超限或文件中的哈希不匹配时命令以非零状态退出。开新映射前先精简可选名称或标签，再核对全部脚本和新哈希。工具不会静默删减脚本。沿用滚存的场次必须保留原映射。
+
 ## 准备交易
 
 在根目录执行 `node race-sdk/race.mjs ACTION config/feed.local.json build/job.json`。省略 `--send` 时输出待补足资金、按需签名的交易草稿。outpoint 格式为 `0x<64 位小写十六进制>:0`，奖池标识是 32 字节 type args。金额与费率使用十进制字符串，CKB 金额以 shannon 计，Bitcoin 金额以聪计。主办方出资使用自己控制的无 type、空数据 secp Cell。

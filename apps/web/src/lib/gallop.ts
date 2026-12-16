@@ -1,8 +1,10 @@
+import { silks, subject, type Field } from './runners.ts'
+
 // Distances are in track coordinates. Positive x is down the track, y=0 is the ground.
 type Point = { x: number; y: number }
 // This seed drives the illustration only. No wager, roster or settlement data enters it.
 export type BlockArt = { hash: string; outputs: number; total: number }
-export type Tips = { finish?: number | "pasture"; hour?: number; scenery?: number; ckb?: number; btc?: number | null; art?: BlockArt; field?: { rates: number[]; hit: number | null } }
+export type Tips = { finish?: number | "pasture"; hour?: number; scenery?: number; ckb?: number; btc?: number | null; art?: BlockArt; field?: Field }
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 const clamp = (x: number) => min(1, max(0, x))
 function noise(n: number) {
@@ -17,13 +19,14 @@ export function blockSeed({ btc, art }: Tips) {
   return n >>> 0
 }
 function horse(lane: number, count: number) {
-  return { x: 0.24 + lane * 0.47 / max(1,count-1), v: 0, stride: lane * 0.33, effort: 0, reach: 1 }
+  return { sx: (lane+0.5)/count, depth: depthAt(lane,count), focus: 0,
+    x: 0.24 + lane * 0.47 / max(1,count-1), v: 0, stride: lane * 0.33, effort: 0, reach: 1 }
 }
 export function raceState(tips: Tips) {
   const seed = blockSeed(tips)
   return {
     seed, tips, finishAge:0, previous: seed, age: 6, t: 0, distance: 0, speed: 1, surge: 0, spark: 0,
-    scene: 0, elapsed: 0, duration: 5 + 4 * noise(seed), zoom: 1,
+    camera: 0.5, close: 0, scene: 0, elapsed: 0, duration: 5 + 4 * noise(seed), zoom: 1,
     horses: Array.from({length: tips.field?.rates.length || 3},(_,i) => horse(i,tips.field?.rates.length || 3)),
   }
 }
@@ -73,6 +76,7 @@ export function advance(r: Race, tips: Tips, dt: number) {
         h.stride+=dt*(1.68-progress*0.54+sin(i+0.8*r.t)*0.047)
       }
     }
+    compose(r,dt)
     return
   }
   r.surge = max(0, r.surge - dt / 4.5)
@@ -111,7 +115,107 @@ export function advance(r: Race, tips: Tips, dt: number) {
     h.reach = 0.91 + 0.18 * h.effort
     h.stride += dt * (1.49 * r.speed + 1.93 * h.v + 0.04 * sin(i * 2 + r.t * 0.5)) / h.reach
   }
+  compose(r,dt)
 }
+
+// Keep the race simulation in track space. A second, damped projection lets runners
+// pass each other in depth without snapping to a different lane or changing pace.
+function depthAt(i:number, count:number) {
+  if (count<2) return 0.5
+  const rows = count <= 6 ? count : Math.ceil(Math.sqrt(count * 1.12))
+  // Stagger adjacent numbers between the back and front of the field.
+  const slot=i%rows, half=Math.ceil(rows/2)
+  return (slot<half ? 2*slot : 2*(slot-half)+1)/(rows-1)
+}
+
+// A still frame uses the same lens and markings, with no time step or easing.
+export function stillRace(r: Race, tips: Tips) {
+  advance(r,{hour:r.tips.hour,scenery:r.tips.scenery,...tips},0)
+  frameCamera(r,1,1)
+}
+
+function frameCamera(r: Race, lens:number, blend:number) {
+  const { field, finish } = r.tips
+  const pin = subject(field,finish)
+  const wide = field?.view === 'wide' || finish === 'pasture'
+  const tx = pin === null ? (wide ? 0.5 : 0.5 + 0.15*sin(r.t*0.29)) : r.horses[pin].sx
+  r.camera = lerp(r.camera,tx,lens)
+  r.close = lerp(r.close,typeof finish === 'number' ? 1 : wide ? 0 : pin === null ? 0.32 : 0.94,lens)
+  for(const [i,h] of r.horses.entries()) h.focus = lerp(h.focus,Number(pin===i),blend)
+}
+
+function compose(r: Race, dt:number) {
+  const horses = r.horses, count = horses.length
+  const { finish } = r.tips
+  const winner = typeof finish === 'number' ? finish : null
+  const blend = 1 - Math.exp(-dt * 1.68)
+  frameCamera(r,1-Math.exp(-dt*1.8),blend)
+  const lead = horses.reduce((best,h)=>max(best,h.x),0)
+  for (let i=0;i<count;i++) {
+    const h = horses[i]
+    if(finish !== undefined) {
+      const rank = winner === null ? i : (i-winner+count-1)%count
+      h.depth = i === winner ? 0.85 : depthAt(rank,count)
+      h.sx = winner === null ? (rank+0.5)/count : i === winner ? 1 :
+        0.67 * (rank+0.5) / (count-1) + 0.018*sin(r.t+i)
+    } else {
+      // Ease outward for a pass. Leave the leading runner room to break clear
+      // instead of pinning it behind the previous row of projected saddles.
+      const passing = count > 6 ? clamp(h.v*6) : 0
+      const head = Math.exp((h.x-lead)*42)
+      const lane = depthAt(i,count)
+      const sway = count > 6 ? sin(i*3.7 + r.t*0.59)*0.115 : 0
+      const dest = count > 6 ? clamp((h.x-0.251)/0.53)*0.63 + head*0.37 : clamp((h.x-0.226)/0.57)
+      h.sx = lerp(h.sx,dest,blend)
+      h.depth = lerp(h.depth,clamp(lerp(lane,1,passing)+sway),1-Math.exp(-dt*1.45))
+    }
+  }
+  if(count<=4) return
+  // Separate projected saddle centres on a shallow ellipse. Reuse the previous
+  // positions so crossing neighbours slide around one another, also on mobile.
+  const gapX = min(0.3,0.67/Math.sqrt(count))
+  const gapZ = min(0.43,1.23/Math.sqrt(count))
+  for(let pass=0;pass<8;pass++) for(let i=0;i<count;i++){
+    const a=horses[i]
+    for(let j=i+1;j<count;j++) {
+      const b=horses[j]
+      const dx=(a.sx-b.sx)/gapX, dz=(a.depth-b.depth)/gapZ
+      const distance=dx*dx+dz*dz
+      if(distance>=1) continue
+      const push=0.5*(1/Math.sqrt(max(1e-8,distance))-1)
+      const x=distance ? dx*push*gapX : gapX/2
+      const z=dz*push*gapZ
+      const bias=finish===undefined && count>6 ? Math.tanh(8*(b.x-a.x))*0.13 : 0
+      a.sx=clamp(a.sx+x*(1+bias))
+      b.sx=clamp(b.sx-x*(1-bias))
+      a.depth=clamp(a.depth+z*(1+bias))
+      b.depth=clamp(b.depth-z*(1-bias))
+    }
+  }
+}
+
+// A banked side view: the near rail moves farther than the skyline. The lens
+// magnifies the tracked runner while reserving space for both ends of the field.
+export function projectField(r:Race,w:number) {
+  const n = r.horses.length
+  const packed = n>6
+  const span = min(w,1160)
+  const size = min(1,span/(packed?470:620))*min(1,1.49/Math.sqrt(n))
+  const pan = (0.5-r.camera)*0.105*r.close
+  const resting = r.tips.finish==='pasture'
+  return r.horses.map((h,i) => {
+    const z = h.depth
+    const k = size*(0.80 + z*0.25)*(0.89 + 0.12*r.zoom + 0.21*h.focus)
+    const spread = (packed?0.76:0.53) + 0.042*r.close
+    const u = 0.5 + (h.sx-0.5)*spread*(0.95+0.05*z) + pan*(0.78+0.22*z)
+    const guard = 127*k+3
+    const x = w-span+max(guard,min(span-guard,span*u))
+    const centre = (packed ? 81+z*103 : 80+z*77) + (resting?0:1.3*sin(r.t*0.46+i))
+    const y = min(228,centre+78*k)
+    return {i,x,y,k,z}
+  }).sort((a,b)=>a.z-b.z)
+}
+
 type Paint = string | CanvasGradient
 type Pen = CanvasRenderingContext2D
 const { sin, cos, PI, min, max } = Math
@@ -250,8 +354,8 @@ function leg(c: Pen, root: Point, phase: number, fore: boolean, near: boolean, c
   line(c, -3, 0, 6, 0, near ? color : edge, 1.3)
   c.restore()
 }
-function hair(c: Pen, x: number, y: number, t: number, color: string, tail: boolean) {
-  const count = tail ? 12 : 18
+function hair(c: Pen, x: number, y: number, t: number, color: string, tail: boolean, distant: boolean) {
+  const count = distant ? 5 : tail ? 12 : 18
   for (let i = 0; i < count; i++) {
     const v = i / count,
       f = t * 8 - v * 2.6
@@ -270,12 +374,9 @@ function hair(c: Pen, x: number, y: number, t: number, color: string, tail: bool
     c.stroke()
   }
 }
-const coats = [
-  ['#d5fc53', '#586f3a', '#1a2b2a', '#f0ffb0'],
-  ['#48ecff', '#207897', '#0d3144', '#c0ffff'],
-  ['#ff994d', '#99401b', '#3b1d20', '#ffdb96'],
-  ['#c8afff', '#7655cb', '#271832', '#f5d6ff'],
-]
+const coats = silks.map(({color})=>[
+  color, tint(color,'#081722',0.38), tint(color,'#04121a',0.75), tint(color,'#ffffff',0.56),
+])
 // Settled runners drop their tails and manes with gravity. The head can
 // turn independently while the hooves keep contact with the same turf.
 function restingHair(c:Pen,x:number,y:number,time:number,edge:string,tail:boolean,angle=0) {
@@ -299,8 +400,8 @@ function restingHair(c:Pen,x:number,y:number,time:number,edge:string,tail:boolea
   }
 }
 
-function runner(c: Pen, lane: number, time: number, step: number, effort = 0.5, reach = 1, resting=false) {
-  const [edge, mid, shade, light] = coats[lane % coats.length]
+function runner(c: Pen, lane: number, time: number, step: number, effort = 0.5, reach = 1, resting=false, distant=false) {
+  const [edge, mid, shade, light] = coats[lane]
   const f = step * turn,
     rise = resting ? 1.1*sin(time*1.5) : -(5.2 - 2.3 * effort) * cos(f - 0.75),
     pitch = resting ? 0.018*sin(time*1.5) : sin(f - 1.5) * 0.065 + 0.054 * (effort - 0.4)
@@ -314,7 +415,7 @@ function runner(c: Pen, lane: number, time: number, step: number, effort = 0.5, 
   c.translate(0, rise)
   c.rotate(pitch)
   if(resting)restingHair(c,-59,-87,time,edge,true)
-  else hair(c, -59, -87, time, edge, true)
+  else hair(c, -59, -87, time, edge, true,distant)
   const coat = gradient(c, -8, -106, 0, -51, edge, mid, shade, '#081221')
   // Croup, barrel and withers.
   shape(
@@ -337,7 +438,7 @@ function runner(c: Pen, lane: number, time: number, step: number, effort = 0.5, 
   const nibble=1.695+0.031*sin(time*4.4)-0.87*Math.pow(max(0,sin(time*0.51+lane)),7)
   c.rotate(resting ? nibble : 0.055 * cos(f) + 0.043 * sin(time * 1.1) + 0.22 * (effort - 0.42))
   if(resting)restingHair(c,44,-47,time,edge,false,nibble)
-  else hair(c, 44, -47, time + 0.5, edge, false)
+  else hair(c, 44, -47, time + 0.5, edge, false,distant)
   const neck = gradient(c, 21, -43, 43, 3, edge, mid, shade, '#08111c')
   shape(c, 'M-15 -12 C6 -23 14 -58 46 -49 L56 -38 Q39 -29 29 5 C23 25 2 26 -8 16 Q9 -8 -15 -12Z', neck)
   shape(c, 'M-13 -12 C11 -33 20 -57 47 -49 Q26 -50 14 -27Z M12 -17 L40 -43 Q27 -24 18 -4Z', light + 'b5')
@@ -373,7 +474,7 @@ function runner(c: Pen, lane: number, time: number, step: number, effort = 0.5, 
   )
   shape(c, 'M-58 -80 Q-52 -98 -33 -92 Q-53 -89 -58 -67 M29 -73 Q34 -97 48 -90 Q36 -85 29 -73', light + '97')
   c.restore()
-  if(resting)return
+  if(resting || distant)return
   for (let i = 0; i < 14; i++) {
     const age = wrap(step + i / 14),
       x = 38 - 308 * age
@@ -502,6 +603,9 @@ function fireworks(c:Pen,w:number,t:number,color:string) {
   }
 }
 function horizon(c: Pen,w: number,r: Race) {
+  const skyline = r.horses.length > 6 ? 0.72 : 0.93
+  c.save()
+  c.scale(1,skyline)
   const fade = clamp(r.age/4)
   const at = (k: number) => lerp(noise(r.previous+k),noise(r.seed+k),fade)
   const prior = palette(r.previous,r.t)
@@ -594,6 +698,10 @@ function horizon(c: Pen,w: number,r: Race) {
     c.lineWidth=0.75
     c.stroke()
   }
+  c.restore()
+  c.translate(0,131*skyline)
+  c.scale(1,(244-131*skyline)/113)
+  c.translate(0,-131)
   c.fillStyle=gradient(c,0,131,0,244,rock,night,rock,night)
   c.fillRect(0,131,w,113)
   if(r.tips.finish==='pasture'){ meadow(c,w,r);return }
@@ -645,33 +753,34 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
   const w = 244*width/height
   c.save()
   c.scale(height / 244, height / 244)
+  c.save()
   horizon(c,w,r)
-  const span = min(w, 1024)
-  const scale = min(1,span/658)
+  c.restore()
+  const span = min(w,1160)
+  const field = projectField(r,w)
   const resting=r.tips.finish==='pasture'
   const champion=typeof r.tips.finish==='number'?r.tips.finish:null
-  const pan = resting ? 0 : 0.018*sin(0.6*r.t) + 0.018*cos(r.t*0.24)
-  const count = r.horses.length
-  const lanes = min(count, 6)
-  const first = count>lanes && champion!==null ? (champion+count-lanes+1)%count : count > lanes ? Math.floor(r.t / 9) * lanes % count : 0
   if(champion!==null) {
-    fireworks(c,w,r.finishAge,coats[champion%coats.length][0])
+    fireworks(c,w,r.finishAge,coats[champion][0])
     const x=w-span+span*(0.95-0.82*clamp(r.finishAge/2.55))
     if(r.finishAge<2.55)for(let i=0;i<20;i++)for(let j=0;j<2;j++){
       c.fillStyle=(i+j)%2?'#fff6d485':'#0d172e9a'
       c.fillRect(x-i*0.7+j*6,128+6*i,6,6)
     }
   }
-  for(let slot=0;slot<lanes;slot++) {
-    const i=(slot+first)%count
+  for(const {i,x,y,k} of field) {
     const h = r.horses[i]
-    const k = (0.80 + 0.218*slot/max(1,lanes-1)) * scale * r.zoom * min(1,3.35/lanes)
-    const x = w - span + span*(0.515 + (h.x-0.48)*0.97 + pan)
-    const y = 219 - (lanes-1-slot) * min(49,96/max(1,lanes-1)) + (resting?0:2*sin(r.t*0.46+i))
     c.save()
     c.translate(x,y)
     c.scale(k,k)
-    const color = coats[i % coats.length][0]
+    const color = coats[i][0]
+    if(h.focus>0.01) {
+      c.save()
+      c.globalAlpha=h.focus
+      halo(c,0,-65,150,color)
+      ellipse(c,{x:0,y:1},116,7,color+'70')
+      c.restore()
+    }
     ellipse(c,{x:0,y:1},123,5,'#020612bd')
     if(resting){
       runner(c,i,r.t+i*4.33,h.stride,0.15,1,true)
@@ -692,19 +801,36 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
       c.lineWidth=0.9+j*0.35
       c.stroke()
     }
-    runner(c,i,r.distance + i*1.28,h.stride,h.effort,h.reach)
+    runner(c,i,r.distance + i*1.28,h.stride,h.effort,h.reach,false,k<0.43)
     c.restore()
   }
   // Draw the numbers last so a closer runner cannot cover a saddle number.
-  if (r.tips.field) for(let slot=0;slot<lanes;slot++){
-    const i=(slot+first)%count, h=r.horses[i]
-    const k = (0.80 + 0.218*slot/max(1,lanes-1)) * scale * r.zoom * min(1,3.35/lanes)
-    const x = w - span + span*(0.515 + (h.x-0.48)*0.97 + pan)-13*k
-    const y = 219 - (lanes-1-slot)*min(49,96/max(1,lanes-1))+(resting?0:2*sin(r.t*0.46+i))-78*k
-    const color=coats[i%coats.length][0], boost=champion===i || (!resting && champion===null && r.tips.field.hit===i)
+  if (r.tips.field) for(const pos of field) {
+    const {i,k}=pos
+    const x=pos.x-13*k, y=pos.y-78*k
+    const focus=r.horses[i].focus
+    const mine=r.tips.field.mine?.includes(i)
+    const color=coats[i][0], boost=champion===i || (!resting && champion===null && r.tips.field.hit===i)
     c.save()
     c.translate(x,y)
-    const radius=min(12,max(8,12*k))
+    const radius=min(13,max(7.5,12*k))+focus*1.5
+    if(mine || focus>0.04) {
+      c.save()
+      c.globalAlpha=mine?1:focus
+      if(mine) {
+        c.beginPath()
+        c.arc(0,0,radius+2.7,0,turn)
+        c.strokeStyle='#ffe88b'
+        c.lineWidth=1.7
+        c.stroke()
+      }
+      if(champion!==i && focus>0.04){
+        c.globalAlpha=focus
+        c.translate(0,-radius-7+sin(r.t*3))
+        shape(c,'M-6 -5 L0 0 L6 -5 L6 -1 L0 4 L-6 -1 Z','#ffffff','#071629',1)
+      }
+      c.restore()
+    }
     if (champion===i) {
       c.save()
       c.translate(0,-radius-12)

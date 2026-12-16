@@ -1,7 +1,7 @@
 import type { useReplay } from '../lib/useReplay.ts'
 import { useCopy } from '../copy/index.ts'
 import type { Form } from '../lib/form.ts'
-import { silk } from '../lib/runners.ts'
+import { kit, silk } from '../lib/runners.ts'
 import { formatInt, formatShare } from '../lib/format.ts'
 
 export function BlockPlayback({form,replay}: {form:Form;replay: ReturnType<typeof useReplay>}) {
@@ -22,12 +22,12 @@ export function BlockPlayback({form,replay}: {form:Form;replay: ReturnType<typeo
           const label = 'BTC #' + formatInt(form.blocks[i].height) + ' · ' +
             (n === null ? (zh ? '无命中' : 'No match') : silk(n,zh))
           return <button key={form.blocks[i].hash} aria-pressed={index===i} aria-label={label}
-            title={label} data-index={n===null?undefined:n%4} onClick={()=>select(i,true)}>
+            title={label} style={kit(n)} onClick={()=>select(i,true)}>
             {n===null?'–':n+1}
           </button>
         })}
       </div>
-      <span className="block-runner" data-index={hit===null?undefined:hit%4}>
+      <span className="block-runner" style={kit(hit)}>
         <b>{headline}</b>
         {hit!==null && ' · ' + formatShare(form.paid[index][hit],block.total)}
       </span>
@@ -37,9 +37,9 @@ export function BlockPlayback({form,replay}: {form:Form;replay: ReturnType<typeo
       <details>
         <summary>{zh ? '怎么看' : 'How to read'}</summary>
         <p>{zh ? '每格是一个 BTC 区块。按本场登记的脚本回看，收到该块 coinbase 总额至少 90% 的马获得短时加速。横线代表无命中。历史命中率略微影响配速，本场结果只看指定目标块和链上结算。' :
-          'Each tile replays a BTC block using this registered scripts. A horse that received at least 90% of the coinbase gets a short boost. A dash means no match. Historical hit rate affects pace a little. Only the target block and on-chain settlement decide the result.'}</p>
+          'Each tile replays a BTC block against the registered scripts. A horse that received at least 90% of the coinbase gets a short boost. A dash means no match. Historical hit rate affects pace a little. Only the target block and on-chain settlement decide the result.'}</p>
         <small>BTC #{formatInt(block.height)} · Coinbase {block.total.toLocaleString('en-US')} sat</small>
-        {form.paid[index].map((amount,i)=><p key={i}>{silk(i,zh)} · {amount.toLocaleString('en-US')} sat · {formatShare(amount,block.total)}</p>)}
+        {form.paid[index].map((amount,i)=><p key={i} style={kit(i)}><b className="runner-key">#{i+1} {silk(i,zh)}</b> · {amount.toLocaleString('en-US')} sat · {formatShare(amount,block.total)}</p>)}
       </details>
     </div>
   )

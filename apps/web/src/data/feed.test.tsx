@@ -1,3 +1,4 @@
+import { loadTickets, ownRunners } from '../lib/finish.ts'
 import { time } from '../lib/names.ts'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -5,71 +6,8 @@ import App from '../App.tsx'
 import { copies, languages } from '../copy/index.ts'
 import { createTestnet, connectNetwork } from './testnet.ts'
 import { readBets, readRoster, readSnapshot, readTarget, roundId } from './feed.ts'
+import { hash, at, pool, period, lockHash, point, round, page, base, live, bet } from './feedFixtures.ts'
 
-const hash = (c: string) => '0x' + c.repeat(64)
-const at = { height: 100, hash: hash('a'), medianMs: 52000, timeMs: 70000 }
-const pool = hash('1')
-const period = '18446744073709551615'
-const lockHash = hash('2')
-const point = hash('3') + ':0'
-const round = {
-  pool,
-  period,
-  phase: 'open',
-  outcome: 'waiting',
-  height: 840000,
-  count: 1,
-  groups: [
-    { name: 'First', members: [{ script: '0x51' }] },
-    { name: 'Second', members: [{ script: '0x52' }] },
-  ],
-  openingConfirmations: 30,
-  openingConfirmed: true,
-  roundRef: point,
-  terms: {
-    maxBets: 2,
-    minStake: '30000000000',
-    betDeadline: 1000,
-    sealDeadline: 2200,
-    resultDeadline: 10000,
-    refundWait: 7200,
-    rakeBps: 200,
-    resultDepth: 5,
-    currentSpv: true,
-  },
-  remainingCarry: '9007199254740993',
-  carry: '9007199254740993',
-  fresh: '30000000001',
-  stakes: ['30000000001', '0'],
-}
-const page = { at, items: [round], nextCursor: null }
-const base = { readOnly: true, status: 'ready', checkedAt: 70 }
-const live = {
-  ...base,
-  ckb: at,
-  account: null,
-  network: 'FixtureNet',
-  now: 70,
-  genesis: hash('4'),
-  bitcoin: { status: 'ready', block: { height: 839999 }, checkedAt: 70 },
-  deployment: { pools: [pool] },
-  lobby: [round],
-  rounds: page,
-  confirmations: 24,
-}
-const bet = {
-  pool,
-  period,
-  lockHash,
-  outpoint: point,
-  choice: 0,
-  stake: '30000000001',
-  state: 'returnable',
-  paid: null,
-  transaction: null,
-  outputIndex: null,
-  refundAfter: 2200,
-}
 const reply = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status })
 afterEach(() => {
   vi.useRealTimers()
@@ -85,6 +23,17 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
       <App source={{ ...createTestnet(), getSnapshot: () => ({ data, status: data.status }) }} />,
     )
   }
+  it.each([5, 12, 16, 32])('R-94: shows every contender and camera option for %i groups', (n) => {
+    const item = { ...round, groups: Array.from({length:n},(_,i)=>({
+      name:'Group '+(i+1),members:[{script:'0x'+(i+32).toString(16)}],
+    })), stakes: [round.fresh, ...Array<string>(n-1).fill('0')] }
+    const view = html({...live, lobby:[item],rounds:{...page,items:[item]}})
+    expect(view.match(/class="runner-share"/g)).toHaveLength(n)
+    expect(view).toContain('data-field-size="'+n+'"')
+    expect(view).toContain('value="horse-'+(n-1)+'"')
+    expect(view).toContain('Group '+n)
+    expect(view).not.toContain('Horse 5')
+  })
   it('R-94: one ticket board, plain opening status and a distinct CKB testnet label', () => {
     const view = html({ ...live, network:'Testnet3' })
     expect(view).toContain('CKB Testnet')
@@ -413,4 +362,38 @@ describe.each(languages)('R-94: deployed testnet entry (%s)', (lang) => {
       expect(html).not.toContain(t.readOnly)
     }
   })
+})
+
+it('R-94: rejects invalid counts, duplicated scripts and tickets outside the field', () => {
+  for (const n of [1,33]) {
+    const item = {...round,groups:Array.from({length:n},(_,i)=>({name:'',members:[{script:'0x'+(32+i).toString(16)}]})),stakes:[round.fresh,...Array<string>(n-1).fill('0')]}
+    expect(()=>readSnapshot({...live,lobby:[item]})).toThrow()
+  }
+  expect(()=>readSnapshot({...live,lobby:[{...round,groups:[round.groups[0],round.groups[0]]}]})).toThrow()
+  expect(()=>readBets({...base,at,nextCursor:null,items:[{...bet,choice:2}]},readSnapshot(live).lobby![0])).toThrow()
+  expect(()=>readBets({...base,at,nextCursor:null,items:[{...bet,choice:32}]},{lockHash})).toThrow()
+})
+
+it('R-94: follow all my horses beyond the first page without sending my account to a lookup', async () => {
+  const r=readSnapshot(live).lobby![0]
+  const controller=new AbortController()
+  const pageFor = (other:boolean) => ({
+    ...base,at,items:[{...bet,state:'included',choice:other?0:1,lockHash:other?pool:lockHash}],
+    nextCursor:other?'more':null,
+  })
+  const source={...createTestnet(),page:vi.fn(async (path:string,cursor:string|null) => {
+    expect(path).not.toContain(lockHash)
+    return {value:pageFor(!cursor),restarted:false}
+  })}
+  const rows=await loadTickets(r,source,controller.signal)
+  expect(source.page).toHaveBeenCalledTimes(2)
+  expect(ownRunners(rows,lockHash)).toEqual([1])
+  expect(ownRunners(rows,pool)).toEqual([0])
+  expect(ownRunners(rows,undefined)).toEqual([])
+  expect(ownRunners([...rows,...rows],lockHash)).toEqual([1])
+  expect(ownRunners(rows.map(row=>({...row,state:'displaced' as const})),lockHash)).toEqual([])
+  source.page.mockImplementation(async (_path,cursor)=>({
+    value:pageFor(!cursor),restarted:!!cursor,
+  }))
+  await expect(loadTickets(r,source,controller.signal)).rejects.toThrow()
 })

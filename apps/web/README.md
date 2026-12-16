@@ -16,6 +16,20 @@ npm run playground
 
 This starts Vite on the loopback interface. If no browser opens, visit the [local Playground](http://127.0.0.1:5173/?mode=playground&lang=en). Use the port printed by Vite for all local links on this page. The simulator needs no wallet, node or operator. It clears the practice session when you reload or exit. Press Ctrl+C to stop. Run `make dev` in `apps/web` to start with the network lobby instead.
 
+## Preview a full field locally
+
+After `make setup-js`, run this from the repository root.
+
+```sh
+npm --prefix apps/web run dev -- --host 127.0.0.1 --port 5186 --strictPort
+```
+
+Open the [16-horse preview](http://127.0.0.1:5186/track.html?size=16&lang=en). Switch between 2, 4, 5, 6, 8, 12, 16, 24 and 32 runners. The preview uses the lobby renderer and coinbase classifier with simulated blocks. It needs no wallet or node and stays out of the production build.
+
+1. Select Pine (#16), then **Mark mine**. Click **Next block** to see a runner surge when its scripts match. The automatic camera gives your horses priority. The live lobby matches admitted tickets to the connected lock locally for the current period.
+2. Switch to **Wide** or follow a runner by number. All horses stay on one course. Choosing a horse on the live ticket moves the camera. Moving the camera alone leaves the ticket unchanged. Use fullscreen on small screens.
+3. **Payout** crowns the tracked horse in the preview. **Refund** shows the pasture. **Auto** returns to racing. The live lobby uses settlement evidence for its winner. Leading the field or getting a boost cannot decide a payout.
+
 ## Production build
 
 Run `make check` in `apps/web` for type checks, lint, tests and a production build, or `npm run build` to build directly. Deploy only `dist/`. The production build excludes practice code, replay controls and sample data. A feed outage keeps the player on the chosen network.
@@ -27,7 +41,7 @@ An old `?mode=playground` link now opens the **live** lobby. It retains the lang
 Start the [read-only feeds](../../docs/deployment.md) for the testnets you use. Vite forwards `/testnet3/v1/` to `/v1/` on port 8789 and `/v1/` to port 8787 for Testnet4. In production, forward the same paths or set a trusted public base URL for each network at build time. For example, `VITE_RACE_TESTNET3_URL=http://127.0.0.1:8789 npm run build` targets the local Testnet3 feed. Cross-origin feeds must allow requests from the player origin. These settings are public and must contain no credentials.
 
 - The player polls `/v1/snapshot` every 20 seconds. A missing deployment, an empty pool, initial sync and a connection failure have separate states. Refresh retries a failed read. A stale feed keeps the last CKB height visible. Bitcoin has its own update status.
-- Use **All races**, **In progress**, **Upcoming** or **Finished**. Search loaded cards by exact number (`#12`) or pool and period (`B2`). Select the race title on the track to see its pool ID, opening output and adjacent periods. Plans have no entry form. Submission stops 60 seconds before the cutoff. Each period uses its own terms and payout scripts. Expand **Bet roster** to see the ordered outpoints or **Bets in this period** to include uncollected bets. **Next** reads an older page. A cursor invalidated by a chain change reloads the first page.
+- Use **All races**, **In progress**, **Upcoming** or **Finished**. Search loaded cards by exact number (`#12`) or pool and period (`B2`). Select the race title on the track to see its pool ID, opening output and adjacent periods. Plans have no entry form. Submission stops 60 seconds before the cutoff. Each period uses its own terms and payout scripts. **Race card** shows admitted stakes per horse. **Ticket details** lists individual entries, states and transactions, including uncollected bets. **Next** reads an older page. A cursor invalidated by a chain change reloads the first page.
 - **Bet history** queries a public payout lock hash. Enter the CKB script hash as 0x followed by 64 hex digits. The feed receives the hash on search and refresh while this view is open. The player keeps it out of navigation links and browser storage. Clear the query or leave the view to stop looking up this lock.
 - Target observations are provisional. Only CKB output records show received amounts. On a configured testnet, use Connect wallet to open the CCC picker. Select a compatible signing method, fund the displayed CKB Testnet address and review the ticket separately. Bitcoin signers must match the Bitcoin network. CKB, EVM and Nostr signers authorize CKB transactions. The same account can look up and refund eligible bets. Disconnect before switching wallets. A listed provider or installation link does not prove a successful signature. Mainnet remains read-only. It does not infer missing schedules, rankings or proof availability from practice data.
 

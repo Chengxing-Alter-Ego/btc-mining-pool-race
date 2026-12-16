@@ -21,6 +21,16 @@ Open the [local Playground](http://127.0.0.1:5173/?mode=playground&lang=en) on t
 
 Production builds exclude the Playground. Old practice links open the live lobby for the specified network, defaulting to Testnet3 for these links. They discard practice selections and never submit a bet.
 
+## Preview a full field locally
+
+After `make setup-js`, run this from the repository root.
+
+```sh
+npm --prefix apps/web run dev -- --host 127.0.0.1 --port 5186 --strictPort
+```
+
+Open the [16-horse preview](http://127.0.0.1:5186/track.html?size=16&lang=en). Switch between 2, 4, 5, 6, 8, 12, 16, 24 and 32 runners. The preview uses the lobby renderer and coinbase classifier with simulated blocks. It needs no wallet or node and stays out of the production build. [Try the camera and finish scenes](apps/web/README.md#preview-a-full-field-locally)
+
 ## Start the operator
 
 For a new pool, follow the [SDK guide](race-sdk/README.md) to build a map, open a period and retain receipts. To renew a Ready pool you control, run `make setup`, `make preflight` and `node tools/race-operator/setup.mjs` from the repository root. Prepare isolated state and credentials using the [operator guide](tools/race-operator/README.md). Run `--init` only on first import.
@@ -59,6 +69,7 @@ Anyone can complete an eligible current-period settlement or refund. Only the or
 ## Limits you should know
 
 - **On testnet the result can be manipulated.** Mining a testnet block costs almost nothing, so anyone can mine the target block themselves. This proof of concept validates the flow: collecting, sealing, fetching proofs and settling.
+- Register 2–32 groups of mining payout scripts per period. The complete encoded map must fit in 4,096 bytes. [Check the map offline](race-sdk/README.md#check-the-pool-map-before-opening).
 - A period accepts up to 2,000 entries. The prize carries as one checked amount with no period limit. A later period accepts a fresh roster.
 - There is no catch-all option. A change of payout script can void this period. After a reorg, check the block at H again and use confirmed CKB outputs for actual payments.
 - Indexer lag, transaction conflicts or deliberate exclusion can leave out eligible bets. A report cannot establish intent or decide who should win a tie at the cap.
@@ -72,7 +83,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | Milestone | Status |
 | --- | --- |
 | Race v4 in CKB-VM | Opening, admission by block, displacement, sealing, SPV settlement, pending rescue, full and individual refunds, rollover and closure. Tests cover 2,000 entries. |
-| [TypeScript SDK and CLI](race-sdk/README.md) | CCC transaction builders, map generation, PSBT handoff and independent settlement. Six settlement cases are compared with real VM inputs and outputs. Testnet3 rounds include live dual-proof settlements. |
+| [TypeScript SDK and CLI](race-sdk/README.md) | CCC transaction builders, map generation, offline map size and hash checks, PSBT handoff and independent settlement. Six settlement cases are compared with real VM inputs and outputs. Testnet3 rounds include live dual-proof settlements. |
 | [Network configuration](docs/deployment.md) | Bitcoin Testnet3 and Testnet4 share CKB testnet. Each has its own manifest, feed profile and index. All three profiles, including mainnet, support offline checks. The [Testnet3 v4 runbook](docs/testnet3-runbook.md) includes a verified code cell and 13-pool profile. See [transactions for 15 completed periods](https://github.com/EthanYuan/btc-mining-pool-race/issues/45). |
 | Operator and observers | [SQLite feed](apps/race-feed/README.md), policy-driven pool checks and an [independent omission report](tools/omission-report/README.md). |
 | Player time | Opening, closing and refund times use the browser time zone with its UTC offset. |
@@ -84,7 +95,7 @@ The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data str
 | [Operator](tools/race-operator/README.md) and [test players](tools/race-npc/README.md) | Stagger Testnet3 renewals, collect, seal, commit and settle. Test players and free faucet requests are opt-in. |
 | Schedule | Every card shows the BTC target height for that period. Search by height (e.g. `#5,416,576`), event or pool in both the local Playground and the live lobby. The feed stores event numbers. Pool letters follow watch order. Receipts retain the on-chain pool ID and period. Unplanned races are numbered by opening height. Live events stay together in a responsive six-column grid. Other events are paged. |
 | Bet receipts | Follow submissions into the roster by pool, period and Bet output. The ticket checks the Bitcoin commitment window before prompting the wallet. |
-| Track | Bitcoin block hashes and coinbase data shape the chase and scenery. CKB advances illuminate the rail. The track continues across selections, supports fullscreen, pause and reduced motion, and has no bearing on payouts. |
+| Track | All 2–32 horses share one course with distinct bilingual names and colours. Watch the full field, follow your tickets automatically or pin a number. Bitcoin blocks and coinbase payments shape the chase. CKB advances light the rail. Fullscreen, pause and reduced motion are available. Settlement alone determines payouts. |
 | Live tickets | Show available rounds first, distinguish full and closed rosters, share a pool and period link and check the stake before signing with the connected wallet. |
 | Player Q&A | Open Q&A in the header of the local Playground or live lobby to check roster inclusion, results, payouts, carry and refunds. |
 

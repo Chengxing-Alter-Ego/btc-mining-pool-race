@@ -1,9 +1,9 @@
-import { loadFinish, type Finish } from '../lib/finish.ts'
+import { loadTickets, ownRunners, paidFinish, type Finish } from '../lib/finish.ts'
 import { formFor } from '../lib/form.ts'
 import { useReplay } from '../lib/useReplay.ts'
 import { BlockPlayback } from './BlockPlayback.tsx'
 import { useWallet } from '../walletContext.ts'
-import { confirmationText, silk, targetMargin } from '../lib/runners.ts'
+import { confirmationText, kit, silk, targetMargin, type View } from '../lib/runners.ts'
 import { entryFits } from '../wallet.ts'
 import { SubmittedBets } from './SubmittedBets.tsx'
 import { RaceWallet } from './RaceWallet.tsx'
@@ -174,9 +174,18 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
     ?? visible.find((item) => item.pool === requested && (!params.get('period') || params.get('period') === item.period))
     ?? visible[0]
   const r = chosen && 'phase' in chosen ? chosen : undefined
-  const paid = useRead(!stale && !delayed && r?.outcome==='prize' ? roundId(r)+'/'+r.settlement : null,
-    data, signal => loadFinish(r!,source,signal))
-  const result = paid?.failed ? undefined : paid?.value
+  const { current: wallet } = useWallet()
+  const account = wallet?.lockHash
+  const scope = r ? [roundId(r), r.openingRef, account].join('/') : ''
+  const [camera, setCamera] = useState<{scope:string; view:View}>()
+  const view = camera?.scope === scope ? camera.view : 'auto'
+  const follow = (view:View) => setCamera({scope, view})
+  // Public pages are scoped to the round. Compare the connected lock only in memory.
+  const tickets = useRead(!stale && !delayed && r && (r.outcome === 'prize' || account)
+    ? roundId(r)+'/'+r.roundRef : null, data, signal => loadTickets(r!,source,signal))
+  const rows = tickets?.failed ? undefined : tickets?.value
+  const result = rows && r ? paidFinish(r, rows) : undefined
+  const mine = useMemo(() => rows ? ownRunners(rows, account) : [], [rows, account])
   const pick = (key: string) => {
     const item = items.find((x) => roundId(x) === key)
     if (!item) return
@@ -218,6 +227,8 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
       </ScheduleStrip>
       {chosen && (
         <Track
+          key={'track:'+roundId(chosen)}
+          {...{mine,view,follow}}
           result={result} item={chosen} data={data} stale={stale || !!delayed} now={now}
           state={r ? status(r) : t.stage.planned}
           nearby={items.filter((x) => x.pool === chosen.pool)}
@@ -226,8 +237,8 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
       )}
       {r && (
         <Round
-          key={roundId(r)}
-          {...{ r, source, data, result }}
+          key={'round:'+roundId(r)}
+          {...{ r, source, data, result, follow, mine }}
           state={status(r)}
           stale={stale || !!delayed}
           hashes={sent[roundId(r)] ?? []}
@@ -238,7 +249,10 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
   )
 }
 
-function Track({ item, result, data, stale, state, now, nearby, jump }: {
+function Track({ item, result, data, stale, state, now, nearby, jump, mine, view, follow }: {
+  mine: number[]
+  view: View
+  follow: (value:View) => void
   item: RoundSummary | Plan
   result?: Finish
   data: Snapshot
@@ -271,7 +285,7 @@ function Track({ item, result, data, stale, state, now, nearby, jump }: {
   const replay = useReplay(form,paused||finished)
   const finish = finished ? (result?.winner ?? 'pasture') : undefined
   const paidLabel=result ? (t.zh ? (result.winner+1)+' 号 '+silk(result.winner,true)+' 夺冠' : '#'+(result.winner+1)+' '+silk(result.winner,false)+' wins') : undefined
-  const field = r ? { rates: form.rates, hit: finished ? null : form.hits[replay.index] ?? null } : undefined
+  const field = r ? { mine, view, rates: form.rates, hit: finished ? null : form.hits[replay.index] ?? null } : undefined
   return (
     <>
       <section
@@ -285,6 +299,7 @@ function Track({ item, result, data, stale, state, now, nearby, jump }: {
         <RaceWind
           key={roundId(item)+'/'+(finish??'live')}
           field={field}
+          follow={follow}
           finish={finish}
           resultLabel={finished ? paidLabel ?? state : undefined}
           onPause={pause}
@@ -361,6 +376,8 @@ function Track({ item, result, data, stale, state, now, nearby, jump }: {
 
 
 function Round({
+  follow,
+  mine,
   result,
   r,
   data,
@@ -370,6 +387,8 @@ function Round({
   state,
   onSent,
 }: Selected & {
+  follow: (choice:number) => void
+  mine: number[]
   result?: Finish
   stale: boolean
   hashes: string[]
@@ -437,14 +456,14 @@ function Round({
                 </span>
               </div>}
             </div>}
-            <div className="field-shares">
+            <div className="field-shares" data-large={r.groups.length>6}>
               {r.groups.map((group, i) => {
                 const value = r.stakes[i]
                 const width = formatShare(value, r.fresh)
                 return (
-                  <div key={i} className="runner-share" data-winner={result?.winner===i} data-index={i % 4}>
+                  <div key={i} className="runner-share" data-winner={result?.winner===i} style={kit(i)} data-mine={mine.includes(i)}>
                     <span className="silk">{i+1}</span>
-                    <b>{silk(i, t.zh)}{result?.winner===i && <i className="winner-flag">{t.zh?'冠军':'Winner'}</i>}</b>
+                    <b>{silk(i, t.zh)}{mine.includes(i) && <small className="my-runner">{t.zh?'我的':'Mine'}</small>}{result?.winner===i && <i className="winner-flag">{t.zh?'冠军':'Winner'}</i>}</b>
                     <span className="support"><i style={{width: value ? width : '0%'}} /></span>
                     <span className="percent">{width}</span>
                     <strong>{formatCkb(value)}</strong>
@@ -475,7 +494,7 @@ function Round({
           />
           {canWrite(source.profile, stale || data.status !== 'ready' || data.bitcoin.status !== 'ready') &&
             state === f.active && (
-              <RaceWallet key={roundId(r)} profile={source.profile} round={r} sent={onSent} />
+              <RaceWallet key={roundId(r)} profile={source.profile} round={r} sent={onSent} follow={follow} />
             )}
           <section className="panel feed-panel">
             <h2>{t.funds}</h2>
@@ -594,7 +613,7 @@ function Target({ r, data, source, stale }: Selected & { stale: boolean }) {
           <p>{targetMargin(block, t.zh)}</p>
           {block.groupSats.map((sats, i) => (
             <p key={i}>
-              {silk(i,t.zh)} #{i + 1} · {formatBtc(sats)} · {formatShare(sats, block.total)}
+              <b className="runner-key" style={kit(i)}>#{i+1} {silk(i,t.zh)}</b> · {formatBtc(sats)} · {formatShare(sats, block.total)}
             </p>
           ))}
           <code>{block.hash}</code>
@@ -700,7 +719,7 @@ function BetList({ data, source, scope, stale }: Props & { scope: BetScope; stal
         const mine = current?.lockHash === b.lockHash
         const explorer = 'https://' + (source.profile?.mainnet ? '' : 'pudge.') + 'explorer.nervos.org/transaction/'
         return (
-          <article key={b.outpoint} className="book-slip" data-index={b.choice % 4} data-state={b.state} data-mine={mine}>
+          <article key={b.outpoint} className="book-slip" style={kit(b.choice)} data-state={b.state} data-mine={mine}>
             <span className="silk">{b.choice + 1}</span>
             <div>
               <b>{silk(b.choice,t.zh)}</b>

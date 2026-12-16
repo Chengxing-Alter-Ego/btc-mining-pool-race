@@ -30,13 +30,22 @@ export function paidFinish(r:Result, items:Ticket[]): Finish | undefined {
   return { winner,paid,tickets:outputs.size }
 }
 
-export async function loadFinish(r:RoundSummary,source:TestnetSource,signal:AbortSignal) {
-  const rows: Ticket[]=[]
+// Filter the selected period locally. This neither queries an address nor depends
+// on which page of the ticket board the player happens to be reading.
+type Row = ReturnType<typeof readBets>['items'][number]
+export function ownRunners(rows: Row[], lock?: string) {
+  if (!lock) return []
+  return [...new Set(rows.filter(r => r.lockHash === lock &&
+    ['included','won','lost','rolled'].includes(r.state)).map(r => r.choice))]
+}
+
+export async function loadTickets(r:RoundSummary,source:TestnetSource,signal:AbortSignal) {
+  const rows: Row[]=[]
   const cursors=new Set<string>()
   let cursor:string|null=null
   let anchor:string|undefined
   do {
-    const reply=await source.page('bets?'+roundQuery(r),cursor,signal)
+    const reply=await source.page('bets?'+roundQuery(r)+'&limit=100',cursor,signal)
     const page=readBets(reply.value,r)
     if (reply.restarted || page.status!=='ready' || (anchor && page.at.hash!==anchor)) throw Error('Snapshot changed')
     anchor=page.at.hash
@@ -47,5 +56,5 @@ export async function loadFinish(r:RoundSummary,source:TestnetSource,signal:Abor
       cursors.add(cursor)
     }
   } while (cursor)
-  return paidFinish(r, rows)
+  return rows
 }

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCopy } from '../copy/index.ts'
-import { advance, paintRace, raceState, type Tips } from '../lib/gallop.ts'
+import { advance, stillRace, paintRace, raceState, type Tips } from '../lib/gallop.ts'
+import { kit, silk, subject, type View } from '../lib/runners.ts'
 import { left } from '../lib/market.ts'
 
-export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, replayHeight }: Tips & { resultLabel?:string; onPause?: (value:boolean)=>void; replayHeight?:number }) {
+export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, replayHeight, follow }: Tips & { follow?: (view:View)=>void; resultLabel?:string; onPause?: (value:boolean)=>void; replayHeight?:number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const tips = useRef<Tips>({ ckb, btc, art, field, finish })
   const [race] = useState(() => raceState({ ckb, btc, art, field, finish }))
@@ -25,12 +26,15 @@ export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, r
   }
   const [paused, pause] = useState(false)
   const zh = useCopy().zh
+  const view = field?.view ?? 'auto'
+  const target = subject(paused?race.tips.field:field,finish)
+  const pinned = target !== null && (typeof view === 'number' || !!field?.mine?.includes(target))
   useEffect(() => {
     tips.current = { ckb, btc, art, field, finish }
   }, [ckb, btc, art, field, finish])
   useEffect(() => {
     const el = canvas.current
-    if (!el || !window.matchMedia || !window.IntersectionObserver || !window.Path2D) return
+    if (!el || !window.matchMedia || !window.IntersectionObserver || !window.Path2D || !window.ResizeObserver) return
     const ctx = el.getContext('2d')
     if (!ctx) return
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -41,8 +45,9 @@ export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, r
     const scenery=region==='Asia' ? 1 : region==='America' ? 2 : 0
     let minute=-1,hour=0
     function draw(now: number) {
-      frame = requestAnimationFrame(draw)
-      if (now - prev < 1000 / 45) return
+      if (!motion.matches) frame = requestAnimationFrame(draw)
+      const size = tips.current.field?.rates.length ?? 0
+      if (prev && now - prev < 1000 / (size > 16 ? 30 : 45)) return
       const dt = prev ? Math.min(0.055, (now - prev) / 1000) : 0
       prev = now
       const w = el!.clientWidth,
@@ -61,36 +66,49 @@ export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, r
         hour=wall.getHours()+wall.getMinutes()/60
         minute=bucket
       }
-      advance(race,{...tips.current,scenery,hour},dt)
+      const next = {...tips.current,scenery,hour}
+      if (motion.matches) stillRace(race,next)
+      else advance(race,next,dt)
       paintRace(ctx!, width, height, race)
       if (!el!.dataset.painted) el!.dataset.painted = 'true'
     }
     function update() {
       cancelAnimationFrame(frame)
       prev = 0
-      if (motion.matches) delete el!.dataset.painted
-      if (!paused && visible && !document.hidden && !motion.matches) frame = requestAnimationFrame(draw)
+      if (!paused && visible && !document.hidden) frame = requestAnimationFrame(draw)
     }
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting
       update()
     })
     observer.observe(el)
+    const resize = new ResizeObserver(update)
+    resize.observe(el)
     motion.addEventListener('change', update)
     document.addEventListener('visibilitychange', update)
     return () => {
       observer.disconnect()
+      resize.disconnect()
       motion.removeEventListener('change', update)
       document.removeEventListener('visibilitychange', update)
       cancelAnimationFrame(frame)
     }
   }, [paused, race])
+  // With reduced motion, refresh the still when the selected view or field changes.
+  useEffect(() => {
+    const el=canvas.current
+    if(!el || paused || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const pen=el.getContext('2d')
+    if(!pen || !window.Path2D || !el.width || !el.height) return
+    stillRace(race,tips.current)
+    paintRace(pen,el.width,el.height,race)
+  }, [field,finish,paused,race])
   const label = paused ? (zh ? '继续赛马动画' : 'Resume animation') : zh ? '暂停赛马动画' : 'Pause animation'
   const screenLabel = expanded ? (zh ? '退出全屏' : 'Exit fullscreen') : (zh ? '全屏观赛' : 'View fullscreen')
   const hint = zh ? '最新 BTC 区块驱动的动画，与开奖结果无关' : 'Art driven by the latest BTC block, independent of payouts'
   const shown = paused ? race.tips : { btc, art }
   return (
-    <div className="wind-world" ref={stage} data-scene={finish===undefined?'live':finish==='pasture'?'rest':'victory'}>
+    <div className="wind-world" ref={stage} data-field-size={field?.rates.length} data-packed={(field?.rates.length ?? 0)>6} data-scene={finish===undefined?'live':finish==='pasture'?'rest':'victory'}>
       <canvas className="wind" ref={canvas} data-ckb={ckb} data-btc={btc} aria-hidden="true" />
       <button
         type="button"
@@ -103,6 +121,28 @@ export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, r
           <path fill="currentColor" d={paused ? 'M4 2 L14 8 L4 14 Z' : 'M3 2H6V14H3Z M10 2H13V14H10Z'} />
         </svg>
       </button>
+      {field && follow && finish === undefined && (
+        <label className="track-camera" data-pinned={pinned} style={kit(target)}>
+          <svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
+            <path d="M2 7V3h5m6 0h5v4m0 6v4h-5m-6 0H2v-4"/><circle cx="10" cy="10" r="3.2"/>
+          </svg>
+          <span>{view==='wide' ? (zh?'全景':'Wide') : target===null ? (zh?'自动运镜':'Auto') :
+            (field.mine?.includes(target) ? (zh?'我的 ':'Mine ') : pinned ? (zh?'跟拍 ':'Follow ') : (zh?'加速 ':'Boost '))+'#'+(target+1)+' '+silk(target,zh)}</span>
+          <i aria-hidden="true">⌄</i>
+          <select aria-label={zh?'赛道镜头':'Race camera'} disabled={paused}
+            value={typeof view==='number'?'horse-'+view:view}
+            onChange={e=>{
+              const v=e.target.value
+              follow(v==='auto'||v==='wide'?v:Number(v.slice(6)))
+            }}>
+            <option value="auto">{zh?'自动 · 优先我的马':'Auto · my horses first'}</option>
+            <option value="wide">{zh?'全景 · 全部赛马':'Wide · full field'}</option>
+            {field.rates.map((_,i)=><option key={i} value={'horse-'+i}>
+              {'#'+(i+1)+' '+silk(i,zh)+(field.mine?.includes(i)?(zh?' · 我的':' · Mine'):'')}
+            </option>)}
+          </select>
+        </label>
+      )}
       <div className="wind-controls">
         {shown.btc != null && shown.art && (
           <span className="wind-source" title={hint} aria-label={hint}>

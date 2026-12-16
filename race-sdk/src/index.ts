@@ -106,17 +106,30 @@ function timed(value: bigint, flag: bigint) {
   check((value & ~MASK) === flag, "invalid since");
   return value & MASK;
 }
-function validMap(c: Config, map: MapRules) {
+// Count the exact Molecule bytes checked by race-judge, excluding the witness tag.
+export const MAX_POOL_MAP_BYTES = 4096;
+export function checkedPoolMap(map: MapRules) {
   const raw = poolMap.encode(map);
-  const scripts = map.flatMap((g) => g.scripts);
+  const excess = raw.length - MAX_POOL_MAP_BYTES;
+  if (excess > 0)
+    throw Error(
+      `Pool map uses ${raw.length} of ${MAX_POOL_MAP_BYTES} bytes, over by ${excess} byte${excess === 1 ? "" : "s"}. Shorten optional names or tags before opening.`,
+    );
+  const scripts = map.flatMap((g) => g.scripts.map((script) => script.toLowerCase()));
   check(
-    raw.length <= 4096 &&
-      map.length === c.poolCount &&
-      map.length >= 2 &&
+    map.length >= 2 &&
       map.length <= 32 &&
       map.every((g) => g.scripts.length) &&
-      new Set(scripts).size === scripts.length &&
-      ccc.hashCkb(raw) === c.poolMapHash,
+      new Set(scripts).size === scripts.length,
+    "invalid map",
+  );
+  return raw;
+}
+
+function validMap(c: Config, map: MapRules) {
+  const raw = checkedPoolMap(map);
+  check(
+    map.length === c.poolCount && ccc.hashCkb(raw) === c.poolMapHash,
     "invalid map",
   );
   return raw;

@@ -27,7 +27,7 @@ cp -n deployments/testnet3-v4/{testnet3,feed.testnet3}.json "$RUN/"
 | [policy.json](testnet3.example.json) | A and B in targets identify the first two entries in feed.watch.pools. Each value names its last global event. Set firstJob to the next global event assigned by the lobby. The numbers 1, 2 and 3 illustrate the sequence. |
 | testnet3.json and feed.testnet3.json | Supply the deployment and the same pool order used by the feed. Startup checks network, genesis blocks and pinned endpoints. Import also verifies the code output and operator lock. |
 | map-A.json and map-B.json | Provide the exact map and poolMapHash registered in each previous period. Retain the original generated records. Labels alone cannot reconstruct them. |
-| wide-map.json | Use the [SDK sample commands](../../race-sdk/README.md) for a fresh map. When prizes carry forward, the previous map and seat limit remain in use. |
+| wide-map.json | Use the [SDK sample commands](../../race-sdk/README.md) for a fresh map. From the repository root run `node race-sdk/check-map.mjs /path/to/wide-map.json` to verify size and hash. When prizes carry forward, the previous map and seat limit remain in use. |
 | npc.json | Optional. Follow the [test player guide](../race-npc/README.md), configure five distinct lock hashes, then set npc to true in policy.json. Players default to off. |
 
 Point `CREDENTIALS_DIRECTORY` at a protected directory outside the repository, or have a service manager mount it at startup. Supply `operator.key` and, when players are enabled, `player1.key` through `player5.key`. Each file contains 32 raw bytes and is readable only by its owner. Use dedicated test accounts. Keep credentials out of JSON, arguments, images and logs.
