@@ -60,7 +60,7 @@ H 没有命中候选时，退本期下注，历史奖金保留。证明无效或
 | --- | --- |
 | 合约 | CKB-VM 覆盖开局、按区块归集、挤出原额返还、封盘、SPV 结算、退款等待期补交证明、整局和独立退款、续期及停池，已测 2,000 份名单。 |
 | [TypeScript SDK 和命令行](race-sdk/README.zh-CN.md) | 基于 CCC 构造交易、生成映射、交接封盘 PSBT 并独立结算。六种结算结果逐字节对照 VM 用例，Testnet3 已验证实际期次和双证明结算。 |
-| [网络配置](docs/deployment.zh-CN.md) | Bitcoin Testnet3 和 Testnet4 共用 CKB 测试网，各自使用独立清单、只读服务配置和索引。两张测试网和主网均可离线检查。[Testnet3 v4 手册](docs/testnet3-runbook.zh-CN.md)提供已核实的代码输出与七池配置。[八场测试报告](https://github.com/EthanYuan/btc-mining-pool-race/issues/45)列出逐笔交易。 |
+| [网络配置](docs/deployment.zh-CN.md) | Bitcoin Testnet3 和 Testnet4 共用 CKB 测试网，各自使用独立清单、只读服务配置和索引。两张测试网和主网均可离线检查。[Testnet3 v4 手册](docs/testnet3-runbook.zh-CN.md)提供已核实的代码输出与13 个池的配置。[15 场测试报告](https://github.com/EthanYuan/btc-mining-pool-race/issues/45)列出逐笔交易。 |
 | 主办方与观察者 | [SQLite 只读服务](apps/race-feed/README.zh-CN.md)、按池核对与执行，以及[独立漏单报告](tools/omission-report/README.zh-CN.md)。 |
 | 页面时间 | 开局、截止与退款时间跟随浏览器时区，并标明当地偏移量。 |
 | 本场战况 | 每匹马对应赛前登记的一组脚本。战况显示已入围注额占比，注单逐笔显示金额、入围、分奖和退款状态。 |

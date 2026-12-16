@@ -45,3 +45,4 @@ check-config:
 preflight: check check-config
 	python3 scripts/preflight.py
 	python3 scripts/preflight.py --network testnet3
+	python3 scripts/check-testnet3-record.py
