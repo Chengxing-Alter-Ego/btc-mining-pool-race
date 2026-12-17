@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useCopy } from '../copy/index.ts'
 import { num } from '../lib/market.ts'
 import { Icon, Modal } from './ui.tsx'
@@ -41,6 +41,15 @@ export function ScheduleStrip({
   const page = Math.floor(Math.max(0, visible.findIndex((x) => x.key === selected)) / size)
   const pages = Math.ceil(visible.length / size)
   const cards = visible.slice(page * size, (page + 1) * size)
+  const selectedIndex = cards.findIndex(x => x.key === selected)
+  const strip = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = strip.current
+    const active = list?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (!list || !active || list.scrollWidth <= list.clientWidth) return
+    const left = active.getBoundingClientRect().left - list.getBoundingClientRect().left
+    if (left < 0 || left + active.offsetWidth > list.clientWidth) list.scrollLeft += left
+  }, [selected, selectedIndex, page, filter])
   const choose = (item: Card) => {
     setSearch(false)
     update('')
@@ -87,7 +96,7 @@ export function ScheduleStrip({
           )}
         </div>
       </div>
-      <div className="strip schedule-grid">
+      <div className="strip schedule-grid" ref={strip}>
         {cards.map((x) => (
           <button
             key={x.key}

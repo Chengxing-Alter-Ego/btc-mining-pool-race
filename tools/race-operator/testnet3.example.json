@@ -6,7 +6,7 @@
   "reviewSeconds": 1200,
   "minimumCKB": 300,
   "maximumCKB": 310,
-  "slots": 32,
+  "slots": 2000,
   "leadBlocks": 6,
   "resultDepth": 5,
   "feePerCommitSat": 160,

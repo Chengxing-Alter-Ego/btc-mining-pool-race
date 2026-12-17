@@ -52,3 +52,17 @@ test("R-92 | spread openings, prefer oldest ready pool and reserve BTC for live 
     undefined,
   );
 });
+test("R-92 | new Testnet3 periods accept up to 2,000 tickets", () => {
+  assert.equal(config(p).slots, 2000);
+  assert.equal(config({ ...p, slots: 32 }).slots, 32);
+  for (const slots of [4, 2001, 10.5])
+    assert.throws(() => config({ ...p, slots }));
+});
+test("R-92 | collect the admitted prefix in bounded batches without reordering", async () => {
+  const { collectionBatch } = await import("./policy.mjs");
+  const incoming = Array.from({ length: 2000 }, (_, i) => i);
+  const next = collectionBatch(incoming);
+  assert.deepEqual(next, incoming.slice(0, 64));
+  assert.deepEqual(collectionBatch(incoming.slice(1984)), incoming.slice(1984));
+  assert.equal(incoming.length, 2000);
+});

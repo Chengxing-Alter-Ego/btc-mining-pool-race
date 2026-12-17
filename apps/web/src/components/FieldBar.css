@@ -1,0 +1,420 @@
+.field-bar {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel, #15191e);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+}
+.field-summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  padding-block: 8px;
+}
+.field-scroll {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.field-labels,
+.form-runner {
+  display: grid;
+  grid-template-rows: 36px 21px 21px;
+  align-items: center;
+  white-space: nowrap;
+  color: var(--muted);
+  text-align: center;
+}
+.field-labels {
+  padding-inline: 14px;
+  font-size: 12px;
+}
+.open-field {
+  height: 36px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 750;
+  padding: 0 14px;
+  color: var(--accent);
+  background: var(--wash);
+}
+.open-field span {
+  margin-left: 6px;
+}
+.open-field[data-bet='true'] {
+  color: #131809;
+  background: var(--accent);
+}
+.open-field:hover {
+  filter: brightness(1.1);
+}
+.form-runner {
+  flex: 1 0 98px;
+  padding: 0 6px;
+  scroll-snap-align: start;
+  border-left: 1px solid var(--line);
+}
+.form-runner b,
+.field-choice b,
+.runner-options b {
+  color: var(--silk);
+}
+.form-runner b {
+  font-size: 14px;
+}
+.form-runner strong,
+.runner-options strong {
+  color: var(--text);
+}
+.form-runner[data-focus='true'] {
+  box-shadow: inset 0 -2px var(--silk);
+}
+.form-runner:hover,
+.form-runner[aria-pressed='true'],
+.runner-options button:hover,
+.runner-options button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--silk) 9%, transparent);
+}
+.field-note,
+.field-choice {
+  border-top: 1px solid var(--line);
+  padding: 10px 16px;
+  color: var(--muted);
+}
+.field-choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.field-choice details {
+  min-width: 0;
+}
+.field-choice summary {
+  cursor: pointer;
+}
+.field-choice code {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.field-choice button {
+  flex: none;
+  color: var(--accent);
+}
+.runner-options {
+  max-height: min(42dvh, 340px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 36px;
+}
+.runner-options button,
+.option-head {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 88px;
+  align-items: center;
+  text-align: right;
+  padding: 7px 16px;
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+}
+.runner-options button {
+  min-height: 46px;
+}
+.runner-options :is(button, .option-head) > span:first-child {
+  text-align: left;
+}
+.runner-options small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.option-head {
+  position: sticky;
+  top: 0;
+  background: var(--base, #0d1014);
+  color: var(--muted);
+  font-size: 12px;
+}
+.field-bar .live-ticket {
+  margin: 0;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.field-bar .live-ticket[hidden],
+.field-bar [hidden] {
+  display: none;
+}
+.live-player .race-book {
+  padding: 8px 14px;
+}
+.slip-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 38px;
+  font-size: 14px;
+}
+.slip-toggle span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.slip-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.live-player .book-slip {
+  font-size: 13px;
+  padding-block: 5px;
+  gap: 3px 8px;
+  line-height: 1.35;
+  min-height: 39px;
+}
+.live-player .book-slip > div > b,
+.live-player .book-slip .book-state b {
+  font-size: 12px;
+}
+.live-player .book-slip .silk {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+}
+.live-player .book-slip .ticket-link {
+  padding: 6px 0;
+}
+@media (max-width: 640px) {
+  .field-labels {
+    padding-inline: 7px;
+  }
+  .open-field {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .form-runner {
+    flex-basis: 78px;
+    padding: 0 3px;
+    font-size: 12px;
+  }
+  .form-runner b {
+    font-size: 12px;
+  }
+  .field-note,
+  .field-choice {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .runner-options button,
+  .option-head {
+    padding-inline: 10px;
+    grid-template-columns: minmax(0, 1fr) 88px 70px;
+  }
+  .live-player .race-book {
+    padding: 5px 10px;
+  }
+  .live-player .book-slip {
+    grid-template-columns: 25px minmax(0, 1fr) auto;
+    gap: 2px 6px;
+    font-size: 12px;
+  }
+  .live-player .book-slip > div:first-of-type {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .live-player .book-slip .book-state {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 2px 5px;
+    grid-column: 2;
+    text-align: left;
+  }
+  .live-player .book-slip .ticket-link {
+    padding: 1px 0;
+    text-align: right;
+  }
+  .live-player .book-slip .feed-panel {
+    grid-column: 1/-1;
+  }
+}
+@media (min-width: 760px) {
+  .live-player .field-bar .live-ticket {
+    grid-template-columns: minmax(230px, 1fr) minmax(270px, 1.3fr);
+    column-gap: 24px;
+    row-gap: 6px;
+    align-items: center;
+  }
+  .field-bar .live-ticket :is(label, .ticket-field, .ticket-min) {
+    grid-column: 1;
+  }
+  .field-bar .live-ticket .feed-action {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+  }
+  .field-bar .live-ticket small,
+  .field-bar .live-ticket code {
+    grid-column: 1/-1;
+  }
+}
+
+@media (max-width: 820px) {
+  .live-player .schedule .strip.schedule-grid {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x proximity;
+    padding-block: 3px;
+  }
+  .live-player .schedule .strip.schedule-grid .room {
+    flex: 0 0 clamp(158px, 46%, 210px);
+    scroll-snap-align: start;
+  }
+}
+:root[data-theme='light'] .field-bar :is(.form-runner, .field-choice, .runner-options button) b {
+  color: color-mix(in srgb, var(--silk) 46%, #111);
+}
+:root[data-theme='light'] .open-field[data-bet='true'] {
+  color: white;
+}
+
+/* Keep the field visible without shrinking the track or its camera controls. */
+@media (max-width: 840px) {
+  .live-player .arena-grid > .live-stack {
+    width: 100%;
+    min-width: 0;
+  }
+  .live-player .chain-strip {
+    margin-bottom: 2px;
+    padding-block: 6px;
+    gap: 4px 10px;
+  }
+  .live-player .live-tabs {
+    height: auto;
+    min-height: 38px;
+    padding-block: 0;
+  }
+  .live-player .live-tabs > button {
+    padding-block: 6px;
+  }
+  .live-player .schedule {
+    padding-block: 3px 6px;
+  }
+  .live-player .hero-content {
+    padding-block: 8px 10px;
+  }
+  .live-player .hero-content > h1 {
+    margin-top: 8px;
+  }
+  .live-player .hero-content .meta {
+    margin-top: 8px;
+  }
+  .live-player .hero-content .split {
+    margin-top: 4px;
+  }
+}
+.field-bar .form-runner {
+  display: grid;
+  gap: 0;
+  align-content: start;
+}
+.field-bar .field-labels {
+  align-content: start;
+}
+.field-bar .field-scroll {
+  scrollbar-width: none;
+}
+.field-bar .field-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.pot-line {
+  display: contents;
+}
+.bet-slot,
+.field-mobile {
+  display: none;
+}
+.open-field :is(.field-desktop, .field-mobile) {
+  margin: 0;
+}
+@media (max-width: 840px) {
+  .live-player .pot-line:has(.bet-slot) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .bet-slot {
+    display: block;
+  }
+  .live-player .bet-slot button {
+    padding: 0 14px;
+    min-height: 40px;
+    background: var(--accent);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 750;
+    border-radius: 9px;
+  }
+  :root[data-theme='light'] .live-player .bet-slot button {
+    color: white;
+  }
+  .field-desktop {
+    display: none;
+  }
+  .field-mobile {
+    display: inline;
+  }
+  .field-labels .open-field[data-bet='true'] {
+    background: var(--wash);
+    color: var(--accent);
+  }
+  .field-summary[data-small='true'] .form-runner {
+    flex-basis: 58px;
+  }
+}
+.live-player .book-slip :is(small, a, b) {
+  line-height: 1.3;
+}
+.live-player .book-slip .book-state a {
+  font-size: 12px;
+}
+.live-player .book-slip .book-state {
+  display: flex;
+  justify-content: end;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.live-player .book-slip > div:first-of-type {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+@media (max-width: 680px) {
+  .live-player .book-slip {
+    padding-block: 4px;
+    row-gap: 1px;
+  }
+  .live-player .book-slip .book-state {
+    justify-content: start;
+  }
+  .live-player .book-slip .ticket-link {
+    line-height: 1.25;
+  }
+}

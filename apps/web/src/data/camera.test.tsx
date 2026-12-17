@@ -11,7 +11,7 @@ import { at, base, bet, hash, live, lockHash, page, point, pool, round } from '.
 function race(id: string, size: number, event: number) {
   return {
     ...round, pool: id, event, height: 840020, openingRef: point, termsHash: hash('c'), mappingBytes: '0x51',
-    terms: { ...round.terms, leadBlocks: 6, poolCount: size, maxBets: 8 },
+    terms: { ...round.terms, leadBlocks: 6, poolCount: size, maxBets: 2000 },
     groups: Array.from({ length: size }, (_, i) => ({
       name: 'Group ' + (i + 1), members: [{ script: '0x' + (i + 32).toString(16) }],
     })),
@@ -37,13 +37,13 @@ it('R-94: the camera follows the current period and wallet without editing the t
   }
   const host = document.createElement('div')
   const root = createRoot(host)
-  const picks = () => host.querySelectorAll<HTMLButtonElement>('.pick-list button')
+  const picks = () => host.querySelectorAll<HTMLButtonElement>('.runner-options button')
   const label = () => host.querySelector('.track-camera span')?.textContent
   async function render(lock?: string) {
     const current = lock ? { lockHash: lock, name: 'Fixture', address: 'ckt1test' } as SelectedWallet : undefined
     await act(async () => root.render(
       <Wallet value={{ current, connect: vi.fn() }}>
-        <Races data={data} source={source} stale={false} />
+        <Races data={{...data}} source={source} stale={false} />
       </Wallet>,
     ))
   }
@@ -57,22 +57,45 @@ it('R-94: the camera follows the current period and wallet without editing the t
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(Error('offline')))
   try {
+    await render()
+    expect(source.page).not.toHaveBeenCalled()
+    expect(picks()).toHaveLength(0)
+    expect(host.querySelector('.form-runner')?.textContent).toContain('32')
+    const toggle = host.querySelector<HTMLButtonElement>('.slip-toggle')!
+    await act(async () => toggle.click())
+    expect(host.querySelectorAll('.book-slip')).toHaveLength(1)
+    await act(async () => toggle.click())
+    expect(host.querySelector('.book-slip')).toBeNull()
     await render(lockHash)
+    const open = () => act(async () => host.querySelector<HTMLButtonElement>('.open-field')!.click())
+    await open()
     expect(picks()).toHaveLength(32)
     expect(label()).toContain('Mine #32')
     await act(async () => picks()[28].click())
-    expect(label()).toContain('#29')
+    expect(label()).toContain('Mine #32')
+    expect(picks()).toHaveLength(0)
+    expect(host.querySelector('.field-choice')?.textContent).toContain('#29')
+    expect(host.querySelector('.field-choice code')?.textContent).toBe('0x3c')
+    expect(host.querySelector('.live-ticket input')?.getAttribute('inputMode')).toBe('decimal')
     await camera('wide')
     expect(label()).toBe('Wide')
     await camera('horse-31')
     expect(label()).toContain('#32')
-    expect(picks()[28].getAttribute('aria-pressed')).toBe('true')
+    expect(host.querySelector('.field-choice')?.textContent).toContain('#29')
+    await camera('wide')
+    await act(async () => host.querySelector<HTMLButtonElement>('.form-runner')!.click())
+    expect(label()).toBe('Wide')
+    expect(host.querySelector('.field-choice')?.textContent).toContain('#32')
+    const reads = source.page.mock.calls.length
     await render(hash('7'))
+    expect(source.page).toHaveBeenCalledTimes(reads)
     expect(label()).toContain('Mine #2 ')
     await render()
     expect(label()).not.toContain('Mine')
     await render(lockHash)
     await act(async () => host.querySelectorAll('.pool-letter')[1].closest('button')!.click())
+    expect(host.querySelector('.live-ticket')).toBeNull()
+    await open()
     expect(picks()).toHaveLength(4)
     expect(host.querySelectorAll('.track-camera')).toHaveLength(1)
     expect(label()).toContain('Mine #4 ')

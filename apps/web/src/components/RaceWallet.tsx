@@ -1,4 +1,4 @@
-import { kit, silk } from '../lib/runners.ts'
+import { silk } from '../lib/runners.ts'
 import { useWallet } from '../walletContext.ts'
 import { useId, useState } from 'react'
 import { useCopy } from '../copy/index.ts'
@@ -7,14 +7,13 @@ import { stakeAmount } from '../wallet.ts'
 import type { SourceConfig } from '../data/networks.ts'
 import type { RoundSummary } from '../data/feed.ts'
 
-type Action = { round: RoundSummary; follow?: (choice: number) => void; sent: (hash: string) => void } | { point: string } | { lookup: (hash: string) => void }
+type Action = { round: RoundSummary; choice: number; onBusy: (busy: boolean) => void; sent: (hash: string) => void } | { point: string } | { lookup: (hash: string) => void }
 export function RaceWallet(props: Action & { profile: SourceConfig }) {
   const { current, connect } = useWallet()
   const zh = useCopy().zh
   const [busy, wait] = useState(false),
     [status, set] = useState('')
-  const [choice, pick] = useState(0),
-    [amount, edit] = useState('')
+  const [amount, edit] = useState('')
   const round = 'round' in props ? props.round : undefined
   const id = useId()
   let valid = !round
@@ -28,6 +27,7 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
   async function handle() {
     if (!current) return connect()
     if (busy || !valid) return
+    if ('round' in props) props.onBusy(true)
     wait(true)
     set('')
     try {
@@ -35,13 +35,14 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
       if ('lookup' in props) props.lookup(await wallet.account(props.profile, current))
       else if ('point' in props) set(await wallet.refund(props.profile, current, props.point))
       else {
-        const id = await wallet.place(props.profile, current, props.round, choice, stakeAmount(amount))
+        const id = await wallet.place(props.profile, current, props.round, props.choice, stakeAmount(amount))
         props.sent(id)
         edit('')
       }
     } catch (err) {
       set(err instanceof Error ? err.message : zh ? '钱包连接失败' : 'Wallet unavailable')
     } finally {
+      if ('round' in props) props.onBusy(false)
       wait(false)
     }
   }
@@ -49,37 +50,6 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
     <div className={round ? 'panel feed-panel live-ticket' : 'panel feed-panel'}>
       {round && (
         <>
-          <h2>{zh ? '选赛马' : 'Pick your horse'}</h2>
-          <div className="pick-list" data-large={round.groups.length > 6} role="group" aria-label={zh ? '赛马' : 'Horses'}>
-            {round.groups.map((g, i) => (
-              <button
-                key={i}
-                type="button"
-                disabled={busy}
-                aria-pressed={choice === i}
-                style={kit(i)}
-                title={'#'+(i+1)+' '+silk(i,zh)+' · '+formatCkb(round.stakes[i])}
-                onClick={() => {
-                  pick(i)
-                  if ('round' in props) props.follow?.(i)
-                  set('')
-                }}
-              >
-                <b>{i + 1}</b>
-                <span>
-                  {silk(i,zh)}
-                  <code>
-                    {g.name || (zh ? '赛马 ' + (i+1) + ' 号' : 'Horse ' + (i+1))}
-                  </code>
-                </span>
-                <em>{formatCkb(round.stakes[i])}</em>
-              </button>
-            ))}
-          </div>
-          {round.groups.length > 6 && <div className="chosen-runner" style={kit(choice)}>
-            <b>#{choice+1} {silk(choice,zh)}</b>
-            <span>{round.groups[choice]?.name || (zh ? '已入围' : 'Admitted')} · {formatCkb(round.stakes[choice])}</span>
-          </div>}
           <label htmlFor={id}>{zh ? '下注金额' : 'Stake'}</label>
           <div className="ticket-field">
             <input
@@ -130,7 +100,7 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
         {!current ? (zh ? '连接钱包' : 'Connect wallet')
           : 'lookup' in props ? (zh ? '查询我的注单' : 'Find my bets')
           : 'point' in props ? (zh ? '取回这笔下注' : 'Refund this bet')
-          : round && valid ? (zh ? '核对并下注 ' : 'Review bet · ') + formatCkb(stakeAmount(amount)) : zh ? '核对并下注' : 'Review bet'}
+          : 'round' in props && valid ? (zh ? '核对并下注 ' : 'Review bet · ') + '#' + (props.choice + 1) + ' ' + silk(props.choice,zh) + ' · ' + formatCkb(stakeAmount(amount)) : zh ? '核对并下注' : 'Review bet'}
       </button>
       {busy && (
         <small role="status">{zh ? '正在核对链上状态，请查看钱包…' : 'Checking the chain and wallet…'}</small>

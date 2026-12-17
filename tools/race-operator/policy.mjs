@@ -24,7 +24,7 @@ export function config(p) {
       p.reviewSeconds >= 1200,
   );
   assert.ok(
-    p.slots >= 5 && p.slots <= 64 && p.depth > p.leadBlocks + p.resultDepth,
+    p.slots >= 5 && p.slots <= 2000 && p.depth > p.leadBlocks + p.resultDepth,
   );
   assert.equal(p.leadBlocks, 6);
   assert.equal(p.resultDepth, 5);
@@ -104,4 +104,10 @@ export function select(options, ready, count, elapsed, p) {
     .slice()
     .sort((a, b) => a.previous - b.previous)
     .find((s) => ready(s.previous));
+}
+
+// auditPool orders eligible bets by birth height. Re-audit the new cell
+// after each collection instead of reusing a stale tail.
+export function collectionBatch(eligible) {
+  return eligible.slice(0, 64);
 }

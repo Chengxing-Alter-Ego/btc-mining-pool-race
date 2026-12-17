@@ -1,3 +1,4 @@
+import { collectionBatch } from "./policy.mjs";
 import {
   r,
   rt,
@@ -51,11 +52,12 @@ async function run() {
     (c) => c.cellOutput.capacity > 1300n * unit,
   );
   assert.ok(fund);
-  const tx = r.collect(d, cur, eligible, fund),
+  const batch = collectionBatch(eligible);
+  const tx = r.collect(d, cur, batch, fund),
     after = r.roundCodec.decode(ccc.bytesFrom(tx.outputsData[0]).slice(1));
   assert.equal(
     after.bets.length,
-    Math.min(a.config.maxBets, a.bets.length + eligible.length),
+    Math.min(a.config.maxBets, a.bets.length + batch.length),
   );
   const rec = await issue(name, tx, 0, process.argv[2] === "--send");
   if (rec.status === "committed") {

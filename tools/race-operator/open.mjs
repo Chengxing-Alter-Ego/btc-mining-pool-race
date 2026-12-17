@@ -136,7 +136,7 @@ async function run() {
     }
     assert.ok(
       config.maxBets >= 5 &&
-        config.maxBets <= 64 &&
+        config.maxBets <= 2000 &&
         config.leadBlocks === 6 &&
         config.resultDepth === 5,
     );

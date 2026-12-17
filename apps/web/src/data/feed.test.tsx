@@ -42,15 +42,20 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     expect(show({settledChoice:1})).not.toContain(reason)
   })
 
-  it.each([5, 12, 16, 32])('R-94: shows every contender and camera option for %i groups', (n) => {
+  it.each([5, 12, 16, 30, 32])('R-94: shows every contender and camera option for %i groups', (n) => {
     const item = { ...round, groups: Array.from({length:n},(_,i)=>({
       name:'Group '+(i+1),members:[{script:'0x'+(i+32).toString(16)}],
     })), stakes: [round.fresh, ...Array<string>(n-1).fill('0')] }
     const view = html({...live, lobby:[item],rounds:{...page,items:[item]}})
-    expect(view.match(/class="runner-share"/g)).toHaveLength(n)
+    expect(view.match(/class="form-runner"/g)).toHaveLength(n)
     expect(view).toContain('data-field-size="'+n+'"')
     expect(view).toContain('value="horse-'+(n-1)+'"')
     expect(view).toContain('Group '+n)
+    expect(view).not.toContain('class="pick-list"')
+    expect(view).toContain('aria-expanded="false" aria-controls=')
+    expect(view).not.toContain('class="field-shares"')
+    expect(view).toContain(t.zh ? "下注占比" : "Stake share")
+    expect(view).not.toContain("1 / 2</b>")
     expect(view).not.toContain('Horse 5')
   })
   it('R-94: one ticket board, plain opening status and a distinct CKB testnet label', () => {
@@ -70,7 +75,7 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     for (const key of [
       'FixtureNet',
       period,
-      '0x51',
+      'First',
       'Second',
       '90,072,292.54740994',
       '300.00000001',
@@ -367,14 +372,15 @@ describe.each(languages)('R-94: deployed testnet entry (%s)', (lang) => {
     expect(delayed).toContain('class="wind"')
     expect(delayed).not.toContain('data-ckb="')
     expect(delayed).not.toContain('data-btc="')
-    expect(html).toContain('live-ticket')
+    expect(html).toContain('open-field')
+    expect(html).toContain(t.zh ? '选马下注' : 'Pick a horse')
     expect(html).toContain('connect-wallet')
     expect(html).not.toContain('UniSat')
     expect(delayed).not.toContain('connect-wallet')
     expect(html).toContain(t.feed.active)
     expect(html).not.toContain(t.readOnly)
     expect(html).not.toContain(t.feed.outcome.waiting)
-    expect(html).toContain('inputMode="decimal"')
+    expect(html).not.toContain('inputMode="decimal"')
     expect(html).toContain('300 CKB')
     expect(html).toContain('data-round="' + pool + ':' + period + '"')
   })
@@ -382,6 +388,7 @@ describe.each(languages)('R-94: deployed testnet entry (%s)', (lang) => {
     expect(view(2, 200)).toContain(lang === 'zh-CN' ? '名额已满' : 'Roster full')
     for (const html of [view(2, 200), view(1, 940), view(1, 200, true)]) {
       expect(html).not.toContain('live-ticket')
+      expect(html).not.toContain(t.zh ? '选马下注' : 'Pick a horse')
       expect(html).not.toContain(t.readOnly)
     }
   })

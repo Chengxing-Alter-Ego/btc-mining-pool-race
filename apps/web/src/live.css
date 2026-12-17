@@ -188,10 +188,6 @@
 .live-ticket small {
   margin: 0;
 }
-.live-ticket .pick-list {
-  display: grid;
-  gap: 7px;
-}
 .feed-group[data-index] .feed-pair b::before {
   content: '';
   display: inline-block;
@@ -201,50 +197,8 @@
   margin-right: 9px;
   background: var(--silk);
 }
-.pick-list button {
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--base);
-  padding: 11px 12px;
-  text-align: left;
-  font-size: 14px;
-  color: var(--text);
-}
-.pick-list button:hover {
-  border-color: var(--muted);
-}
-.pick-list button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--wash);
-}
-.pick-list button b {
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: #101508;
-  background: var(--silk);
-}
-.pick-list button span,
 .live-ticket label {
   font-weight: 650;
-}
-.pick-list button code {
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--muted);
-  margin-top: 1px;
-}
-.pick-list button em {
-  font-size: 12px;
-  font-style: normal;
-  max-width: 98px;
-  text-align: right;
 }
 .live-ticket label {
   margin-top: 6px;
@@ -299,12 +253,6 @@
   color: var(--muted);
   cursor: not-allowed;
 }
-@media (max-width: 840px) {
-  .live-player .arena-grid:has(.live-ticket) aside {
-    grid-row: 1;
-  }
-}
-
 .round-trace {
   margin: 15px 0;
   display: flex;
@@ -370,23 +318,11 @@
 .wallet-notice { position:fixed; z-index:1001; top:12px; left:50%; transform:translateX(-50%); border-radius:10px; background:var(--panel); border:1px solid var(--line); padding:15px; color:var(--text) }
 @media(max-width:900px){.offline-mast,.offline-mast .tools{flex-wrap:wrap; height:auto; padding-block:6px}.offline-mast .tools{max-width:100%}}
 
-.book-title,.book-slip,.runner-share,.silk,.support {display:grid;align-items:center}
-.book-title {display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.book-title h2 {margin:0}
-.book-title .admitted {font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
-.book-title .admitted strong {font-size:28px;color:var(--accent)}
-.field-shares {margin:16px 0 24px;display:grid;gap:10px}
-.runner-share {grid-template-columns:32px minmax(62px, auto) 1fr 60px minmax(96px,auto);gap:4px 10px}
-.runner-share b, .book-slip>div>b {font-size:15px}
+.book-slip,.silk {display:grid;align-items:center}
 .silk {place-items:center;font-size:16px;line-height:1;width:31px;height:29px;font-weight:900;font-style:italic;
   border-radius:4px 12px 4px 8px;color:#0a1015;background:linear-gradient(125deg,var(--silk) 62%,#ffffffa8 63% 68%,var(--silk) 69%) var(--silk)}
-.support {height:9px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--silk) 8%,var(--base));transform:skewX(-12deg)}
-.support i {height:100%;background:repeating-linear-gradient(110deg,transparent 0 12px,#10111336 12px 14px) var(--silk);transition:width .6s}
-.runner-share .percent,.runner-share strong{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
-.runner-share .percent {color:var(--silk)}
-.runner-share details{grid-column:2/-1}
-.runner-share summary,.race-chain summary {display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);cursor:pointer}
-.runner-share summary:hover,.race-chain summary:hover {color:var(--text)}
+.race-chain summary {display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted);cursor:pointer}
+.race-chain summary:hover {color:var(--text)}
 .book-slip {grid-template-columns:32px 1fr 1fr minmax(110px,1.3fr) auto;gap:7px 12px;border-top:1px solid var(--line);padding:14px 0;font-size:14px;overflow-wrap:anywhere}
 .book-slip small, .book-slip a {display:block;font-size:12px;color:var(--muted)}
 .book-slip .book-state {text-align:right}
@@ -397,21 +333,15 @@
 .book-slip[data-mine="true"] {background:var(--wash);padding-inline:9px;border-left:3px solid var(--accent)}
 .book-slip em {font-size:11px;margin-inline-start:8px;font-style:normal}
 .book-slip .feed-panel {grid-column:2/-1;margin:0}
-.slip-title {border-top:1px solid var(--line);padding-top:20px}
 .race-chain {padding-top:12px;margin-top:15px;border-top:1px solid var(--line)}
 .race-chain small {display:block;margin-top:12px}
 .race-chain summary {font-size:14px}
-.live-ticket .pick-list button {border-left:3px solid var(--silk)}
-.live-ticket .pick-list button[aria-pressed=true] {border-color:var(--silk);background:color-mix(in srgb,var(--silk) 8%,var(--base))}
 .offline-mast .connect-wallet {color:#101508}
 .live-player .schedule-grid {display:grid;grid-auto-flow:row;overflow:visible}
 @media (max-width:680px) {
   .book-slip {grid-template-columns:32px 1fr auto;gap:6px 10px}
   .book-slip .book-state {grid-column:2;text-align:left}
   .book-slip .ticket-link {text-align:right}
-  .runner-share {grid-template-columns:30px 1fr auto auto;gap:5px 8px}
-  .runner-share .support {grid-column:2/-1;grid-row:2}
-  .runner-share strong,.runner-share .percent {font-size:12px}
 }
 .block-playback {display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-top:10px;padding:11px 16px;
   border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:13px;position:relative;z-index:2;pointer-events:auto}
@@ -427,8 +357,6 @@
 .block-playback details[open]{flex-basis:100%;color:var(--muted);line-height:1.65}
 .block-playback p {margin:6px 0}
 .block-playback small {color:var(--text)}
-.runner-share .history-score {grid-column:2/-1;font-size:12px;margin:0;color:var(--muted)}
-.race-book .book-title small {letter-spacing:.02em}
 @media (max-width:750px) {
   .block-sequence {order:5;flex-basis:100%;max-width:none}
   .block-playback details[open] {order:6}
@@ -456,8 +384,6 @@
 .finish-board[data-kind="prize"] small{color:#e3cfaa;font-size:13px}
 .finish-board .prize-total{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
 .champion-medal {display:grid;place-items:center;font-weight:1000;font-style:italic;font-size:28px;line-height:1;color:#362606;width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#fff8d2,#f6bf56);box-shadow:inset 0 0 0 3px #a46a20,inset 0 0 0 5px #ffe7a2}
-.runner-share[data-winner=true]{border-inline-start:3px solid #ffdc87;background:linear-gradient(92deg,#cfa23a26,transparent);padding:10px 8px;border-radius:8px}
-.winner-flag{display:inline-block;margin-inline-start:6px;padding:2px 6px;border-radius:4px;background:#ffdb85;color:#282112;font-size:11px;font-style:normal}
 .book-slip[data-state=won]{background:linear-gradient(100deg,#d8a33318,#d8a33308);padding-inline:9px;border-top-color:#b599564d}
 .book-slip[data-state=won] .book-state b{color:var(--muted);font-size:12px}
 .book-slip[data-state=won] .book-state a{font-size:clamp(15px,1.2vw,21px);font-weight:850;color:#ffdb85;font-variant-numeric:tabular-nums}
@@ -472,31 +398,11 @@
   .race-symbol i{width:30px;height:30px;font-size:23px}
   .race-symbol .horse{width:26px}
   .wallet-badge{column-gap:8px}
-  .winner-flag{display:block;margin:3px 0 0;width:max-content}
 }
 
-.runner-key,.my-runner,.chosen-runner b {color:var(--silk)}
-.my-runner {display:inline-block;margin-left:5px;font:700 11px/1.4 var(--num)}
-.runner-share[data-mine=true] .silk {outline:2px solid #e8bf60;outline-offset:2px}
-:root[data-theme=light] :is(.runner-key,.my-runner,.chosen-runner b,.runner-share .percent,.block-runner,.block-sequence button[aria-pressed=false]) {
+.runner-key {color:var(--silk)}
+:root[data-theme=light] :is(.runner-key,.block-runner,.block-sequence button[aria-pressed=false]) {
   color:color-mix(in srgb,var(--silk,var(--muted)) 52%,#12141b);
 }
-.chosen-runner {display:flex;gap:4px 12px;justify-content:space-between;flex-wrap:wrap;overflow-wrap:anywhere;font-size:13px}
-.chosen-runner span {color:var(--muted)}
-.live-ticket .pick-list[data-large=true] {
-  grid-template-columns:repeat(auto-fit,minmax(min(100%,85px),1fr));
-  gap:5px;
-}
-.pick-list[data-large=true] button {grid-template-columns:22px minmax(0,1fr);gap:4px;padding:8px 4px;min-height:42px;font-size:12px;overflow-wrap:anywhere}
-.pick-list[data-large=true] button b {width:22px;height:22px}
-.pick-list[data-large=true] :is(code,em) {display:none}
-.field-shares[data-large=true] {grid-template-columns:repeat(auto-fit,minmax(min(100%,302px),1fr));gap:12px 16px;align-items:start}
-.field-shares[data-large=true] .runner-share {
-  grid-template-columns:32px 1fr auto auto;border-top:1px solid var(--line);
-  min-width:0;padding-top:11px;gap:4px 8px;overflow-wrap:anywhere;
-}
-.field-shares[data-large=true] .support {grid-column:2/-1;grid-row:2}
-.field-shares[data-large=true] .runner-share strong {font-size:12px;max-width:112px}
-.runner-share details {min-width:0;overflow-wrap:anywhere}
 .block-sequence button {padding-inline:0}
 @media(max-width:390px){.block-sequence{gap:2px;min-width:min(100%,228px)}.block-sequence button{font-size:11px}}

@@ -1,3 +1,4 @@
+import { FieldBar } from './FieldBar.tsx'
 import { missedCommitments } from '../../../../deployments/testnet3-v4/assistance.json'
 import { Assistance } from './Assistance.tsx'
 import { isPublicRace, refundStage } from '../lib/assist.ts'
@@ -13,7 +14,7 @@ import { entryFits } from '../wallet.ts'
 import { SubmittedBets } from './SubmittedBets.tsx'
 import { RaceWallet } from './RaceWallet.tsx'
 import { canWrite } from '../wallet.ts'
-import { useEffect, useEffectEvent, useState, useMemo } from 'react'
+import { useEffect, useEffectEvent, useState, useMemo, useId } from 'react'
 import { useCopy } from '../copy/index.ts'
 import {
   isHash,
@@ -50,11 +51,15 @@ type Selected = Props & { r: RoundSummary }
 
 // Keep the last result on an outage, but never show it for a different
 // period, lock or page. Cancel pending reads on selection changes and exit.
-function useRead<T>(key: string | null, snapshot: Snapshot, load: (signal: AbortSignal) => Promise<T>) {
+function useRead<T>(key: string | null, snapshot: Snapshot, load: (signal: AbortSignal) => Promise<T>, reuse = false) {
   const [last, setLast] = useState<{ key: string; value?: T; failed: boolean }>()
+  // An admitted roster changes only when the round cell changes. A failed
+  // read can retry on the next snapshot, even if the cell stayed the same.
+  const cached = reuse && last?.key === key
+  const refresh = !reuse || (cached && last.failed) ? snapshot : cached ? null : key
   const read = useEffectEvent(load)
   useEffect(() => {
-    if (!key) return
+    if (!key || !refresh) return
     const controller = new AbortController()
     read(controller.signal)
       .then((value) => {
@@ -65,7 +70,7 @@ function useRead<T>(key: string | null, snapshot: Snapshot, load: (signal: Abort
           setLast((prev) => ({ key, failed: true, value: prev?.key === key ? prev.value : undefined }))
       })
     return () => controller.abort()
-  }, [key, snapshot])
+  }, [key, refresh])
   return last?.key === key ? last : undefined
 }
 
@@ -188,7 +193,7 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
   const follow = (view:View) => setCamera({scope, view})
   // Public pages are scoped to the round. Compare the connected lock only in memory.
   const tickets = useRead(!stale && !delayed && r && (r.outcome === 'prize' || account)
-    ? roundId(r)+'/'+r.roundRef : null, data, signal => loadTickets(r!,source,signal))
+    ? [data.genesis,roundId(r),r.roundRef,r.settlement].join('/') : null, data, signal => loadTickets(r!,source,signal), true)
   const rows = tickets?.failed ? undefined : tickets?.value
   const result = rows && r ? paidFinish(r, rows) : undefined
   const mine = useMemo(() => rows ? ownRunners(rows, account) : [], [rows, account])
@@ -238,6 +243,8 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
         <Track
           key={'track:'+roundId(chosen)}
           {...{mine,view,follow}}
+          profile={r && status(r) === f.active && enabled && !delayed ? source.profile : undefined}
+          onSent={(id) => r && record((prev) => ({ ...prev, [roundId(r)]: [id, ...(prev[roundId(r)] ?? [])] }))}
           result={result} item={chosen} data={data} stale={stale || !!delayed} now={now}
           state={r ? status(r) : t.stage.planned}
           nearby={items.filter((x) => x.pool === chosen.pool)}
@@ -247,18 +254,19 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
       {r && (
         <Round
           key={'round:'+roundId(r)}
-          {...{ r, source, data, result, follow, mine }}
+          {...{ r, source, data, result }}
           state={status(r)}
           stale={stale || !!delayed}
           hashes={sent[roundId(r)] ?? []}
-          onSent={(id) => record((prev) => ({ ...prev, [roundId(r)]: [id, ...(prev[roundId(r)] ?? [])] }))}
         />
       )}
     </>
   )
 }
 
-function Track({ item, result, data, stale, state, now, nearby, jump, mine, view, follow }: {
+function Track({ item, result, data, stale, state, now, nearby, jump, mine, view, follow, profile, onSent }: {
+  profile?: TestnetSource['profile']
+  onSent: (hash: string) => void
   mine: number[]
   view: View
   follow: (value:View) => void
@@ -289,6 +297,7 @@ function Track({ item, result, data, stale, state, now, nearby, jump, mine, view
   const r = 'phase' in item ? item : undefined
   const active = state === f.active
   const [paused, pause] = useState(false)
+  const [betSlot, setBetSlot] = useState<HTMLDivElement | null>(null)
   const form = useMemo(() => formFor(r?.groups ?? [], !r || stale ? [] : data.bitcoin.trail),[r,stale,data.bitcoin.trail])
   const refundPending = r?.phase === 'refundPending'
   const missed = !!r?.openingRef && missedCommitments.includes(r.openingRef)
@@ -357,8 +366,11 @@ function Track({ item, result, data, stale, state, now, nearby, jump, mine, view
             </>
           ) : (
             <>
-              <div className="jackpot">
-                <span>{ckbValue(result?.paid ?? (item.fresh + item.carry))}</span><em>CKB</em>
+              <div className="pot-line">
+                <div className="jackpot">
+                  <span>{ckbValue(result?.paid ?? (item.fresh + item.carry))}</span><em>CKB</em>
+                </div>
+                {profile && <div ref={setBetSlot} className="bet-slot" />}
               </div>
               {result ? <div className="split podium-stats">
                 <b>{t.zh ? result.tickets+' 笔中奖' : result.tickets+' winning tickets'}</b><i>·</i>
@@ -378,13 +390,14 @@ function Track({ item, result, data, stale, state, now, nearby, jump, mine, view
             )}
             <span><i className="target-coin" aria-label="Bitcoin">₿</i>{t.target} <b>#{formatInt(item.height)}</b></span>
             {r && (
-              <span>{active ? (t.zh ? '剩余名额' : 'Seats left') : (t.zh ? '已入围' : 'Admitted')}{' '}
-                <b>{active ? Math.max(0, r.terms.maxBets - r.count) : r.count} / {r.terms.maxBets}</b>
+              <span>{t.zh ? '已入围' : 'Admitted'} <b>{formatInt(r.count)}{t.zh && ' 注'}</b>
+                {active && r.terms.maxBets - r.count <= 5 && (t.zh ? ' · 仅剩 ' + (r.terms.maxBets - r.count) + ' 注' : ' · ' + (r.terms.maxBets - r.count) + ' left')}
               </span>
             )}
           </div>
         </div>
       </section>
+      {r && <FieldBar betSlot={betSlot} key={r.openingRef ?? roundId(r)} r={r} form={form} view={view} mine={mine} profile={profile ?? undefined} sent={onSent} />}
       {!paused && !finished && <BlockPlayback form={form} replay={replay} />}
       {details && (
         <Modal title={title} close={() => show(false)}>
@@ -394,7 +407,7 @@ function Track({ item, result, data, stale, state, now, nearby, jump, mine, view
             {r && (
               <>
                 <p>{t.carried} {formatCkb(r.carry)} · {t.fresh} {formatCkb(r.fresh)}</p>
-                <p>{(t.zh ? '已入围' : 'Admitted')} {r.count} / {r.terms.maxBets}</p>
+                <p>{(t.zh ? '已入围' : 'Admitted')} {formatInt(r.count)}{t.zh && ' 注'}</p>
                 <p>{t.deadline} <time dateTime={new Date(r.terms.betDeadline * 1000).toISOString()} title={new Date(r.terms.betDeadline * 1000).toUTCString()}>{time(r.terms.betDeadline, t.zh)}</time></p>
                 {active && <p>{t.zh ? '页面提前 60 秒停止提交，给交易确认留出时间。' : 'Submission closes 60 seconds early to allow for confirmation.'}</p>}
                 {r.openingRef && <><b>{t.zh ? '开局输出' : 'Opening output'}</b><code>{r.openingRef}</code></>}
@@ -411,8 +424,6 @@ function Track({ item, result, data, stale, state, now, nearby, jump, mine, view
 
 
 function Round({
-  follow,
-  mine,
   result,
   r,
   data,
@@ -420,22 +431,19 @@ function Round({
   stale,
   hashes,
   state,
-  onSent,
 }: Selected & {
-  follow: (choice:number) => void
-  mine: number[]
   result?: Finish
   stale: boolean
   hashes: string[]
   state: string
-  onSent: (id: string) => void
 }) {
   const t = useCopy(),
     f = t.feed
   const roster = useRead(hashes.length ? r.roundRef : null, data, async (signal) =>
     readRoster(await source.get('round?' + roundQuery(r), signal), r),
   )
-  const form = useMemo(() => formFor(r.groups, stale ? [] : data.bitcoin.trail),[r.groups,stale,data.bitcoin.trail])
+  const [showBets, toggleBets] = useState(false)
+  const ticketsId = useId()
   const finished = r.outcome !== 'waiting'
   const missedBeforeSeal = !finished && r.phase === 'open' && !stale && data.bitcoin.status === 'ready' &&
     data.bitcoin.height !== null && r.terms.leadBlocks !== undefined && data.bitcoin.height >= r.height - r.terms.leadBlocks
@@ -445,7 +453,7 @@ function Round({
         <b>{state}</b>
         <span>
           {eventName({ pool: poolCode(r.pool, data.pools), period: r.period }, t.zh)} · {formatCkb(r.fresh + r.carry)} ·{' '}
-          {(t.zh ? '已入围' : 'Admitted')} {r.count}/{r.terms.maxBets}
+          {(t.zh ? '已入围' : 'Admitted')} {formatInt(r.count)}{t.zh && ' 注'}
         </span>
         <a
           href={
@@ -464,13 +472,6 @@ function Round({
       <div className="arena-grid">
         <div className="live-stack">
           <section className="race-book panel feed-panel" aria-label={f.list}>
-            <div className="book-title">
-              <div>
-                <small>{t.zh ? '已入围注额占比' : 'Share of admitted stakes'}</small>
-                <h2>{t.zh ? '本场战况' : 'Race card'}</h2>
-              </div>
-              <div className="admitted"><strong>{r.count}</strong> / {r.terms.maxBets} {t.zh ? '注入围' : 'admitted'}</div>
-            </div>
             {finished && <div role="status" className="finish-board" data-kind={result ? 'prize':r.outcome}>
               {result ? <>
                 <span className="champion-medal" aria-hidden="true">{result.winner+1}</span>
@@ -492,34 +493,14 @@ function Round({
                 </span>
               </div>}
             </div>}
-            <div className="field-shares" data-large={r.groups.length>6}>
-              {r.groups.map((group, i) => {
-                const value = r.stakes[i]
-                const width = formatShare(value, r.fresh)
-                return (
-                  <div key={i} className="runner-share" data-winner={result?.winner===i} style={kit(i)} data-mine={mine.includes(i)}>
-                    <span className="silk">{i+1}</span>
-                    <b>{silk(i, t.zh)}{mine.includes(i) && <small className="my-runner">{t.zh?'我的':'Mine'}</small>}{result?.winner===i && <i className="winner-flag">{t.zh?'冠军':'Winner'}</i>}</b>
-                    <span className="support"><i style={{width: value ? width : '0%'}} /></span>
-                    <span className="percent">{width}</span>
-                    <strong>{formatCkb(value)}</strong>
-                    {!finished && !!form.blocks.length && <small className="history-score">
-                      {t.zh ? '近 ' + form.blocks.length + ' 块命中 ' : 'Recent matches '}
-                      <b>{form.counts[i]}/{form.blocks.length}</b> · {formatShare(BigInt(form.counts[i]), BigInt(form.blocks.length))}
-                    </small>}
-                    <details>
-                      <summary>{group.name || (t.zh ? '矿池脚本' : 'Payout scripts')} <Icon name="down" size={13} /></summary>
-                      {group.scripts.map(s => <code key={s}>{s}</code>)}
-                    </details>
-                  </div>
-                )
-              })}
+            <button type="button" className="slip-toggle" aria-expanded={showBets} aria-controls={ticketsId}
+              onClick={() => toggleBets(!showBets)}>
+              <b>{t.zh ? '逐笔注单' : 'Ticket details'}</b>
+              <span>{showBets ? (t.zh ? '收起' : 'Hide') : (t.zh ? '展开' : 'Show')} <Icon name="down" size={14} /></span>
+            </button>
+            <div id={ticketsId} hidden={!showBets}>
+              {showBets && <BetList stale={stale} source={source} data={data} scope={r} />}
             </div>
-            <div className="book-title slip-title">
-              <h2>{t.zh ? '逐笔注单' : 'Ticket details'}</h2>
-              <small>{t.zh ? '按上链记录 · 每注可查交易' : 'On-chain tickets · links to transactions'}</small>
-            </div>
-            <BetList stale={stale} key={roundId(r)} source={source} data={data} scope={r} />
           </section>
         </div>
         <aside className="live-stack">
@@ -529,17 +510,13 @@ function Round({
             roster={stale || roster?.failed ? undefined : roster?.value}
             closed={r.phase !== 'open'}
           />
-          {canWrite(source.profile, stale || data.status !== 'ready' || data.bitcoin.status !== 'ready') &&
-            state === f.active && (
-              <RaceWallet key={roundId(r)} profile={source.profile} round={r} sent={onSent} follow={follow} />
-            )}
           <section className="panel feed-panel">
             <h2>{t.funds}</h2>
             <strong>{finished ? f.outcome[r.outcome] : state}</strong>
             {missedBeforeSeal && <p role="status">{t.zh ? '封盘前已错过 BTC 承诺窗口。最早可申请退款' : 'The commitment window closed before sealing. Earliest refund request'} · {time(r.terms.resultDeadline,t.zh)}</p>}
             {!finished && r.phase === 'open' && (
               <p>
-                {(t.zh ? '已入围' : 'Admitted')} · {r.count} / {r.terms.maxBets} · {t.deadline} <time dateTime={new Date(r.terms.betDeadline * 1000).toISOString()} title={new Date(r.terms.betDeadline * 1000).toUTCString()}>{time(r.terms.betDeadline, t.zh)}</time>
+                {(t.zh ? '已入围' : 'Admitted')} · {formatInt(r.count)}{t.zh && ' 注'} · {t.deadline} <time dateTime={new Date(r.terms.betDeadline * 1000).toISOString()} title={new Date(r.terms.betDeadline * 1000).toUTCString()}>{time(r.terms.betDeadline, t.zh)}</time>
               </p>
             )}
             {r.fee !== null && !(data.network === 'Testnet3' && r.observer?.genesis === data.genesis) && (
@@ -732,7 +709,7 @@ function BetList({ data, source, scope, stale }: Props & { scope: BetScope; stal
     f = t.feed
   const [cursor, go] = useState<string | null>(null)
   const { current } = useWallet()
-  const path = 'bets?' + ('lockHash' in scope ? 'lockHash=' + scope.lockHash : roundQuery(scope))
+  const path = 'bets?' + ('lockHash' in scope ? 'lockHash=' + scope.lockHash : roundQuery(scope) + '&limit=20')
   const result = useRead(path + '|' + cursor, data, async (signal) => {
     const reply = await source.page(path, cursor, signal)
     return { ...readBets(reply.value, scope), restarted: reply.restarted }
