@@ -372,8 +372,8 @@ describe.each(languages)('R-94: deployed testnet entry (%s)', (lang) => {
     expect(delayed).toContain('class="wind"')
     expect(delayed).not.toContain('data-ckb="')
     expect(delayed).not.toContain('data-btc="')
-    expect(html).toContain('open-field')
-    expect(html).toContain(t.zh ? '选马下注' : 'Pick a horse')
+    expect(html).not.toContain('open-field')
+    expect(html).toContain('pick-arrow')
     expect(html).toContain('connect-wallet')
     expect(html).not.toContain('UniSat')
     expect(delayed).not.toContain('connect-wallet')
@@ -388,7 +388,7 @@ describe.each(languages)('R-94: deployed testnet entry (%s)', (lang) => {
     expect(view(2, 200)).toContain(lang === 'zh-CN' ? '名额已满' : 'Roster full')
     for (const html of [view(2, 200), view(1, 940), view(1, 200, true)]) {
       expect(html).not.toContain('live-ticket')
-      expect(html).not.toContain(t.zh ? '选马下注' : 'Pick a horse')
+      expect(html).not.toContain('pick-arrow')
       expect(html).not.toContain(t.readOnly)
     }
   })

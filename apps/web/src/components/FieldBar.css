@@ -10,7 +10,7 @@
 .field-summary {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  padding-block: 8px;
+  padding: 8px;
 }
 .field-scroll {
   position: relative;
@@ -46,18 +46,15 @@
 .open-field span {
   margin-left: 6px;
 }
-.open-field[data-bet='true'] {
-  color: #131809;
-  background: var(--accent);
-}
 .open-field:hover {
   filter: brightness(1.1);
 }
 .form-runner {
-  flex: 1 0 98px;
+  flex: 1 0 172px;
   padding: 0 6px;
   scroll-snap-align: start;
-  border-left: 1px solid var(--line);
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }
 .form-runner b,
 .field-choice b,
@@ -83,7 +80,7 @@
 .field-note,
 .field-choice {
   border-top: 1px solid var(--line);
-  padding: 10px 16px;
+  padding: 6px 16px;
   color: var(--muted);
 }
 .field-choice {
@@ -97,6 +94,8 @@
 }
 .field-choice summary {
   cursor: pointer;
+  min-height: 34px;
+  padding-block: 7px;
 }
 .field-choice code {
   display: block;
@@ -202,7 +201,7 @@
     font-size: 13px;
   }
   .form-runner {
-    flex-basis: 78px;
+    flex-basis: 160px;
     padding: 0 3px;
     font-size: 12px;
   }
@@ -251,7 +250,7 @@
 }
 @media (min-width: 760px) {
   .live-player .field-bar .live-ticket {
-    grid-template-columns: minmax(230px, 1fr) minmax(270px, 1.3fr);
+    grid-template-columns: minmax(230px, 1.6fr) minmax(255px, 1fr);
     column-gap: 24px;
     row-gap: 6px;
     align-items: center;
@@ -286,10 +285,6 @@
 :root[data-theme='light'] .field-bar :is(.form-runner, .field-choice, .runner-options button) b {
   color: color-mix(in srgb, var(--silk) 46%, #111);
 }
-:root[data-theme='light'] .open-field[data-bet='true'] {
-  color: white;
-}
-
 /* Keep the field visible without shrinking the track or its camera controls. */
 @media (max-width: 840px) {
   .live-player .arena-grid > .live-stack {
@@ -329,6 +324,8 @@
   display: grid;
   gap: 0;
   align-content: start;
+  justify-content: stretch;
+  justify-items: stretch;
 }
 .field-bar .field-labels {
   align-content: start;
@@ -340,53 +337,6 @@
   display: none;
 }
 
-.pot-line {
-  display: contents;
-}
-.bet-slot,
-.field-mobile {
-  display: none;
-}
-.open-field :is(.field-desktop, .field-mobile) {
-  margin: 0;
-}
-@media (max-width: 840px) {
-  .live-player .pot-line:has(.bet-slot) {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 6px;
-  }
-  .bet-slot {
-    display: block;
-  }
-  .live-player .bet-slot button {
-    padding: 0 14px;
-    min-height: 40px;
-    background: var(--accent);
-    color: var(--ink);
-    font-size: 14px;
-    font-weight: 750;
-    border-radius: 9px;
-  }
-  :root[data-theme='light'] .live-player .bet-slot button {
-    color: white;
-  }
-  .field-desktop {
-    display: none;
-  }
-  .field-mobile {
-    display: inline;
-  }
-  .field-labels .open-field[data-bet='true'] {
-    background: var(--wash);
-    color: var(--accent);
-  }
-  .field-summary[data-small='true'] .form-runner {
-    flex-basis: 58px;
-  }
-}
 .live-player .book-slip :is(small, a, b) {
   line-height: 1.3;
 }
@@ -417,4 +367,172 @@
   .live-player .book-slip .ticket-link {
     line-height: 1.25;
   }
+}
+
+.field-bar .field-scroll {
+  gap: 6px;
+}
+.field-labels > b {
+  color: var(--text);
+}
+.field-summary[data-small='true'] .form-runner {
+  flex-basis: 0;
+  min-width: 0;
+}
+.form-runner b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.form-runner em {
+  font-size: 11px;
+  font-style: normal;
+  background: var(--silk);
+  color: #101318;
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.form-runner small {
+  display: none;
+}
+.form-runner:is(:hover, :focus-visible, [aria-pressed='true']) {
+  border-color: var(--silk);
+}
+.form-runner[aria-pressed='true'] {
+  box-shadow: inset 0 -3px var(--silk);
+  background: color-mix(in srgb, var(--silk) 15%, transparent);
+}
+@keyframes pick-hint {
+  0%, 65%, 100% { transform: translateY(-2px); }
+  27% { transform: translateY(4px); }
+  46% { transform: translateY(-1px); }
+  54% { transform: translateY(1px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .field-summary[data-picking='true'] .pick-arrow {
+    animation: pick-hint 1.85s ease-in-out infinite;
+  }
+}
+@media (max-width: 840px) {
+  .field-summary[data-small='true'] {
+    grid-template-columns: minmax(0,1fr);
+    gap: 6px;
+  }
+  .field-summary[data-small='true'] .field-labels {
+    display: block;
+    text-align: left;
+  }
+  .field-summary[data-small='true'] .field-labels span {
+    display: none;
+  }
+  .field-summary[data-small='true'] .field-scroll {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+  }
+  .field-summary[data-small='true'] .form-runner {
+    padding: 2px 7px 6px;
+    grid-template-rows: 30px 20px 20px;
+    font-size: 12px;
+  }
+  .field-summary[data-small='true'] .form-runner :is(span,strong) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px;
+  }
+  .field-summary[data-small='true'] .form-runner small {
+    display: inline;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .field-summary[data-small='true'] .form-runner b {
+    flex-wrap: wrap;
+    line-height: 1.1;
+    gap: 2px 4px;
+  }
+  .field-summary[data-small='true'] .form-runner:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+}
+.live-player .field-bar .live-ticket {
+  --tone: var(--silk);
+  padding: 12px clamp(12px,2vw,24px) 16px;
+  gap: 8px 20px;
+}
+:root[data-theme='light'] .field-bar .live-ticket {
+  --tone: color-mix(in srgb, var(--silk) 45%, #111);
+}
+.field-bar .ticket-field {
+  position: relative;
+  overflow: hidden;
+  container-type: inline-size;
+  min-height: 76px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  color: var(--tone);
+  border-color: color-mix(in srgb, var(--tone) 50%, var(--line));
+  background: linear-gradient(105deg,var(--base) 50%,color-mix(in srgb,var(--tone) 9%,var(--base)));
+}
+.field-bar .ticket-field::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 58px;
+  height: 5px;
+  background: repeating-linear-gradient(-55deg,var(--tone) 0 6px,transparent 6px 10px);
+}
+.field-bar .ticket-field:focus-within {
+  border-color: var(--tone);
+  box-shadow: 0 0 0 3px color-mix(in srgb,var(--tone) 12%,transparent), inset 0 -2px var(--tone);
+}
+.field-bar .ticket-field b {
+  font: italic 900 18px var(--num);
+}
+.field-bar .ticket-field input {
+  font: italic 950 clamp(16px, calc((100cqw - 60px) / var(--digits) * 1.45), 48px)/1.1 var(--num);
+  color: var(--tone);
+  letter-spacing: -.035em;
+  padding-inline: 2px 8px;
+  outline: none;
+}
+.field-bar .ticket-field input::placeholder {
+  color: var(--muted);
+}
+.field-bar .live-ticket .feed-action {
+  min-height: 54px;
+  overflow-wrap: anywhere;
+}
+.round-tickets .ticket-rows {
+  max-height: min(54dvh, 460px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+}
+.live-player .round-summary {
+  padding: 0 16px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.round-summary .feed-panel {
+  padding: 12px 0;
+}
+.round-summary .feed-panel + .feed-panel {
+  border-top: 1px solid var(--line);
+}
+.round-summary .feed-panel h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.round-summary .feed-panel p {
+  margin: 4px 0 0;
+}
+.round-summary .feed-panel:nth-child(-n+2) h2 {
+  display: inline;
+  margin-right: 8px;
+}
+.round-summary .feed-panel:nth-child(2) p {
+  display: inline;
 }

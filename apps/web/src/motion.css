@@ -1,4 +1,7 @@
-/* The still stays visible until a frame has painted. */
+/* A live canvas only needs the static poster when it cannot paint. */
+.live-player .hero:has(.wind-world[data-field-size]):not(:has(.wind[data-fallback])) .art {
+  background-image: none;
+}
 .wind,
 .time-rail {
   position: absolute;
@@ -379,10 +382,10 @@
   width:66%;
   mask-image:linear-gradient(90deg,transparent,#000 13%);
 }
-.live-player .hero:has(.wind-world[data-field-size] .wind[data-painted]) .speed {
+.live-player .hero:has(.wind-world[data-field-size]):not(:has(.wind[data-fallback])) .speed {
   background:linear-gradient(90deg,#0d1217 0%,#0d1217ed 30%,transparent 41%);
 }
-.live-player .hero:has(.wind-world[data-field-size] .wind[data-painted]) .hero-content {
+.live-player .hero:has(.wind-world[data-field-size]):not(:has(.wind[data-fallback])) .hero-content {
   width:42%;
   pointer-events:none;
 }
@@ -394,12 +397,12 @@
     mask-image:linear-gradient(to top,transparent,#000 6%);
   }
   .wind-world[data-packed=true]:not(:fullscreen) .wind { height:clamp(220px,50vw,300px); }
-  .live-player .hero:has(.wind-world[data-field-size] .wind[data-painted]) {
+  .live-player .hero:has(.wind-world[data-field-size]):not(:has(.wind[data-fallback])) {
     display:flex;align-items:flex-end;padding-top:clamp(192px,46vw,280px);
   }
-  .live-player .hero:has(.wind-world[data-packed=true] .wind[data-painted]) { padding-top:clamp(220px,50vw,300px); }
-  .live-player .hero:has(.wind-world[data-field-size] .wind[data-painted]) .hero-content { width:100%;padding-top:12px; }
-  .live-player .hero:has(.wind-world[data-field-size] .wind[data-painted]) .speed { background:none; }
+  .live-player .hero:has(.wind-world[data-packed=true]) { padding-top:clamp(220px,50vw,300px); }
+  .live-player .hero:has(.wind-world[data-field-size]):not(:has(.wind[data-fallback])) .hero-content { width:100%;padding-top:12px; }
+  .live-player .hero:has(.wind-world[data-field-size]):not(:has(.wind[data-fallback])) .speed { background:none; }
   .wind-world[data-field-size] .track-camera { top:8px;left:8px;right:auto;gap:4px;font-size:11px;padding:6px 8px; }
   .wind-world[data-field-size] .wind-controls { top:8px;right:46px;bottom:auto; }
   .wind-world[data-field-size] .wind-toggle { top:8px;right:8px;bottom:auto; }
@@ -411,5 +414,5 @@
 }
 @media (prefers-reduced-motion:reduce) {
   .wind-world[data-field-size] .wind[data-painted] { opacity:1; }
-  .hero:has(.wind-world[data-field-size] .wind[data-painted]) .art { visibility:hidden; }
+  .hero:has(.wind-world[data-field-size]):not(:has(.wind[data-fallback])) .art { visibility:hidden; }
 }

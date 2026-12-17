@@ -1,6 +1,6 @@
 import { silk } from '../lib/runners.ts'
 import { useWallet } from '../walletContext.ts'
-import { useId, useState } from 'react'
+import { useId, useState, type CSSProperties } from 'react'
 import { useCopy } from '../copy/index.ts'
 import { formatCkb, ckbValue } from '../lib/format.ts'
 import { stakeAmount } from '../wallet.ts'
@@ -57,7 +57,8 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
               disabled={busy}
               inputMode="decimal"
               autoComplete="off"
-              placeholder={ckbValue(round.terms.minStake)}
+              placeholder="0"
+              style={{ '--digits': Math.max(amount.length, 1) } as CSSProperties}
               aria-invalid={!!amount && !valid}
               value={amount}
               onChange={(e) => {
@@ -100,7 +101,7 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
         {!current ? (zh ? '连接钱包' : 'Connect wallet')
           : 'lookup' in props ? (zh ? '查询我的注单' : 'Find my bets')
           : 'point' in props ? (zh ? '取回这笔下注' : 'Refund this bet')
-          : 'round' in props && valid ? (zh ? '核对并下注 ' : 'Review bet · ') + '#' + (props.choice + 1) + ' ' + silk(props.choice,zh) + ' · ' + formatCkb(stakeAmount(amount)) : zh ? '核对并下注' : 'Review bet'}
+          : 'round' in props && valid ? (zh ? '下注 ' : 'Place bet · ') + '#' + (props.choice + 1) + ' ' + silk(props.choice,zh) + ' · ' + formatCkb(stakeAmount(amount)) : zh ? '下注' : 'Place bet'}
       </button>
       {busy && (
         <small role="status">{zh ? '正在核对链上状态，请查看钱包…' : 'Checking the chain and wallet…'}</small>

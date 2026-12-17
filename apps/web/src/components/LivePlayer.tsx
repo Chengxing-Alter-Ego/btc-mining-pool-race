@@ -113,7 +113,7 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
           <Races key={data.network + ':' + data.genesis} source={source} data={data} stale={stale} />
         ) : (
           <section className="disconnected">
-            <div className="art" />
+            {status !== 'loading' && <div className="art" />}
             <div className="offline-copy">
               <span className="status">
                 <i />

@@ -1,4 +1,3 @@
-import { createPortal } from 'react-dom'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useCopy } from '../copy/index.ts'
 import type { RoundSummary } from '../data/feed.ts'
@@ -14,12 +13,12 @@ type Props = {
   form: Form
   view: View
   mine: number[]
-  betSlot: HTMLDivElement | null
+  follow: (view: View) => void
   profile?: SourceConfig
   sent: (hash: string) => void
 }
 
-export function FieldBar({ r, form, view, mine, profile, betSlot, sent }: Props) {
+export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) {
   const { zh } = useCopy()
   const id = useId()
   const [expanded, expand] = useState(false)
@@ -27,11 +26,24 @@ export function FieldBar({ r, form, view, mine, profile, betSlot, sent }: Props)
   const [busy, wait] = useState(false)
   const strip = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLElement>(null)
-  const action = zh ? '选马下注' : 'Pick a horse'
+  const action = zh ? '点选赛马下注' : 'Pick to bet'
   const all = zh ? '全部 ' + r.groups.length + ' 匹' : 'All ' + r.groups.length
   const close = zh ? '收起' : 'Close'
   useEffect(() => {
-    if (expanded || choice !== undefined) panel.current?.scrollIntoView?.({ block: 'nearest' })
+    const bar = panel.current
+    if (!bar) return
+    if (expanded) bar.scrollIntoView?.({ block: 'nearest' })
+    else if (choice !== undefined) {
+      // Keep the follow shot in view on phones. The wallet action can sit below the fold.
+      const track = bar.previousElementSibling
+      const input = bar.querySelector('.ticket-field')
+      if (track?.matches('.hero') && input) {
+        const top = track.getBoundingClientRect().top
+        const bottom = input.getBoundingClientRect().bottom
+        if (top < 0 || bottom > window.innerHeight)
+          window.scrollBy?.({ top: Math.max(top, bottom - window.innerHeight + 8) })
+      } else bar.scrollIntoView?.({ block: 'nearest' })
+    }
   }, [expanded, choice])
   const n = form.blocks.length
   const hits = zh ? (n ? '近 ' + n + ' 块命中率' : '近期命中率') : n ? 'Hits · last ' + n : 'Recent hits'
@@ -55,43 +67,28 @@ export function FieldBar({ r, form, view, mine, profile, betSlot, sent }: Props)
   const ratio = (i: number) => formatShare(r.stakes[i], r.fresh)
   function choose(i: number) {
     if (busy) return
-    pick(i)
+    const next = choice === i && !expanded ? undefined : i
+    pick(next)
+    follow(next ?? 'auto')
     expand(false)
   }
   return (
     <section ref={panel} className="field-bar" aria-label={zh ? '赛马对比' : 'Compare horses'}>
-      {profile &&
-        betSlot &&
-        createPortal(
-          <button
-            type="button"
-            disabled={busy}
-            aria-controls={id}
-            aria-expanded={expanded}
-            onClick={() => {
-              if (expanded) panel.current?.scrollIntoView({ block: 'nearest' })
-              else expand(true)
-            }}
-          >
-            {action}
-          </button>,
-          betSlot,
-        )}
-      <div className="field-summary" data-small={zh && order.length <= 4}>
+      <div className="field-summary" data-small={order.length <= 4} data-picking={choice === undefined}>
         <div className="field-labels">
-          <button
-            type="button"
-            className="open-field"
-            data-bet={!!profile}
-            disabled={busy}
-            aria-expanded={expanded}
-            aria-controls={id}
-            onClick={() => expand(!expanded)}
-          >
-            <span className="field-desktop">{expanded ? close : profile ? action : all}</span>
-            <span className="field-mobile">{expanded ? close : all}</span>
-            <span aria-hidden="true">{expanded ? '⌃' : '›'}</span>
-          </button>
+          {order.length > 4 ? (
+            <button
+              type="button"
+              className="open-field"
+              disabled={busy}
+              aria-expanded={expanded}
+              aria-controls={id}
+              onClick={() => expand(!expanded)}
+            >
+              {expanded ? close : all}
+              <span aria-hidden="true">{expanded ? '⌃' : '›'}</span>
+            </button>
+          ) : <b>{profile ? action : zh ? '赛马对比' : 'Compare'}</b>}
           <span>{hits}</span>
           <span>{share}</span>
         </div>
@@ -107,15 +104,22 @@ export function FieldBar({ r, form, view, mine, profile, betSlot, sent }: Props)
               aria-pressed={choice === i}
               title={r.groups[i].name || name(i)}
               disabled={busy}
-              aria-label={[name(i), hits + ' ' + rate(i), share + ' ' + ratio(i)].join(', ')}
+              aria-label={[name(i), profile ? action : '', hits + ' ' + rate(i), share + ' ' + ratio(i)].filter(Boolean).join(', ')}
               onClick={() => choose(i)}
             >
               <b>
                 {name(i)}
                 {mine.includes(i) && ' •'}
+                {choice === i ? (
+                  <em>{zh ? '已选' : 'Selected'}</em>
+                ) : profile && (
+                  <svg className="pick-arrow" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+                    <path d="M8 2v12m-5-5 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
               </b>
-              <span>{rate(i)}</span>
-              <strong>{ratio(i)}</strong>
+              <span><small>{hits}</small>{rate(i)}</span>
+              <strong><small>{share}</small>{ratio(i)}</strong>
             </button>
           ))}
         </div>
@@ -160,20 +164,20 @@ export function FieldBar({ r, form, view, mine, profile, betSlot, sent }: Props)
         <div className="field-choice" style={kit(choice)}>
           <details>
             <summary>
-              <b>{name(choice)}</b> · {formatCkb(r.stakes[choice])} · {zh ? '矿池脚本' : 'Pool scripts'}
+              <b>{name(choice)}</b> · {zh ? '矿池脚本' : 'Pool scripts'}
             </summary>
-            <span>{r.groups[choice].name}</span>
+            <span>{r.groups[choice].name} · {zh ? '已入围' : 'Admitted'} {formatCkb(r.stakes[choice])}</span>
             {r.groups[choice].scripts.map((s) => (
               <code key={s}>{s}</code>
             ))}
           </details>
-          <button type="button" disabled={busy} onClick={() => pick(undefined)}>
+          <button type="button" disabled={busy} onClick={() => choose(choice)}>
             {zh ? '收起' : 'Close'}
           </button>
         </div>
       )}
       {profile && choice !== undefined && (
-        <div hidden={expanded}>
+        <div hidden={expanded} style={kit(choice)}>
           <RaceWallet
             key={choice}
             profile={profile}
@@ -183,6 +187,7 @@ export function FieldBar({ r, form, view, mine, profile, betSlot, sent }: Props)
             sent={(hash) => {
               sent(hash)
               pick(undefined)
+              follow('auto')
             }}
           />
         </div>

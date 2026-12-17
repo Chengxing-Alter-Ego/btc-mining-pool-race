@@ -35,9 +35,16 @@ export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, r
   }, [ckb, btc, art, field, finish])
   useEffect(() => {
     const el = canvas.current
-    if (!el || !window.matchMedia || !window.IntersectionObserver || !window.Path2D || !window.ResizeObserver) return
+    if (!el) return
+    if (!window.matchMedia || !window.IntersectionObserver || !window.Path2D || !window.ResizeObserver) {
+      el.dataset.fallback = 'true'
+      return
+    }
     const ctx = el.getContext('2d')
-    if (!ctx) return
+    if (!ctx) {
+      el.dataset.fallback = 'true'
+      return
+    }
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     let visible = false,
       frame = 0,
