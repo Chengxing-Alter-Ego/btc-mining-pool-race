@@ -21,11 +21,13 @@ node race-sdk/race.mjs map config/feed.example.json build/sample.json > build/ma
 
 The first command pair samples Testnet3, the second Testnet4. If Esplora requires your existing HTTP proxy and your Node.js version supports it, use `node --use-env-proxy` for these reads. Build the map on the network you will use for the round. Use [Testnet3 defaults](../config/operator.testnet3.example.json) or [Testnet4 defaults](../config/operator.example.json) for the corresponding operator.
 
+The manual examples set `groups` for that sample only. Automatic renewals without carry use 96 blocks, skipping the two newest, and allow up to 32 horses. Sum positive outputs to the same script within each block. Rank scripts with at least one hit by descending hits, then ascending script bytes. Skip a script if any sampled coinbase paid both it and a previously selected script a positive amount, even in a block with no hit. Continue down the ranking. Co-payment cannot establish common ownership or detect addresses that only alternate.
+
 A group scores one block when its script receives at least 90% of all positive coinbase outputs. Inspect the exact scripts, sample boundaries, ending hash and Molecule map hash. Names and tags are optional hex-encoded text. A label is not evidence of pool ownership. If changing the grouping, recompute the hash before publishing it.
 
 ## Check the pool map before opening
 
-After building the SDK, check the generated JSON offline. You can substitute the path to the operator's `wide-map.json`.
+After building the SDK, check the generated JSON offline. You can substitute the path to a saved per-period map.
 
 ```sh
 node race-sdk/check-map.mjs build/map.json

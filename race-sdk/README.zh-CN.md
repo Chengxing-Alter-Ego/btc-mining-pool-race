@@ -21,11 +21,13 @@ node race-sdk/race.mjs map config/feed.example.json build/sample.json > build/ma
 
 第一组命令取 Testnet3 的样本，第二组取 Testnet4。若访问 Esplora 需要现有 HTTP 代理，且 Node.js 版本支持，可用 `node --use-env-proxy` 执行上述读取。开局时使用本网络生成的映射。主办方参数分别见 [Testnet3](../config/operator.testnet3.example.json) 和 [Testnet4](../config/operator.example.json)。
 
+手动采样示例中的 `groups` 只限制该次输出。自动开局无滚存时使用最近 96 块（跳过最新两块），最多 32 匹。每块先合并同脚本的正数输出。只选至少命中一次的脚本，按命中次数降序、同分按脚本字节升序。若同一笔 coinbase 曾向该脚本和已入选脚本都支付正数金额，就跳过该脚本并继续选取，包括无人命中的区块。这不能证明共同控制，也无法识别从未共同收款的轮换地址。
+
 一个脚本收到该块 coinbase 所有正金额输出总和的至少九成，计为一次。核对脚本、取样区间、末块哈希和 Molecule 映射哈希。名称与标签可用十六进制文本登记，标签不能证明矿池归属。人工调整分组后须重新计算哈希。
 
 ## 开局前检查矿池映射
 
-在 SDK 构建后用上一步生成的 JSON 离线核对，也可将路径换为主办方的 `wide-map.json`。
+在 SDK 构建后用上一步生成的 JSON 离线核对，也可将路径换为主办方按场次保存的映射文件。
 
 ```sh
 node race-sdk/check-map.mjs build/map.json

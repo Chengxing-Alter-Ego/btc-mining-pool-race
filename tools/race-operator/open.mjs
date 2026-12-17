@@ -1,3 +1,4 @@
+import { selectMap } from "./select-map.mjs";
 import {
   r,
   rt,
@@ -81,11 +82,6 @@ async function run() {
       ccc.hashCkb(r.checkedPoolMap(currentMap.map)),
       a.config.poolMapHash,
     );
-    const mapping = !a.carry ? read("wide-map.json") : currentMap;
-    assert.equal(
-      mapping.poolMapHash,
-      ccc.hashCkb(r.checkedPoolMap(mapping.map)),
-    );
     const bh = await btc.height(),
       probeAt = await probe(bh - 14, d.spvTypeHash);
     const live = await fetch(api + "/blocks/" + bh, {
@@ -97,6 +93,13 @@ async function run() {
       console.log(slot.letter, "hold rapid BTC blocks");
       return;
     }
+    const mapping = a.carry
+      ? currentMap
+      : await selectMap(btc, bh, { read, save, exists }, r.checkedPoolMap);
+    assert.equal(
+      mapping.poolMapHash,
+      ccc.hashCkb(r.checkedPoolMap(mapping.map)),
+    );
     const funds = await funding();
     console.log(
       "confirmed BTC commitment slots",

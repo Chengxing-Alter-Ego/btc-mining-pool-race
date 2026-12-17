@@ -54,11 +54,13 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     expect(view).not.toContain('class="pick-list"')
     expect(view).toContain('aria-expanded="false" aria-controls=')
     expect(view).not.toContain('class="field-shares"')
-    const cards = view.split('class="form-runner"').slice(1)
-    for (const card of cards) {
+    const headings = view.split('class="field-labels"')[1].split('class="field-scroll"')[0]
+    expect(headings).toContain(t.zh ? '命中率' : 'Hits')
+    expect(headings).toContain(t.zh ? '本场下注占比' : 'Stake share')
+    for (const card of view.split('class="form-runner"').slice(1)) {
       const body = card.split('</button>')[0]
-      expect(body).toContain(t.zh ? '命中率</small>' : 'Hit rate</small>')
-      expect(body).toContain(t.zh ? '本场下注占比</small>' : 'Stake share</small>')
+      expect(body).not.toContain('<small>')
+      expect(body).toContain(t.zh ? '本场下注占比' : 'Stake share')
     }
     expect(view).toContain(t.zh ? '按本场入围金额计算' : 'based on admitted stakes this round')
     expect(view).not.toContain("1 / 2</b>")

@@ -9,7 +9,7 @@
 }
 .field-summary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: 132px minmax(0, 1fr);
   gap: 6px;
   padding: 8px;
 }
@@ -31,20 +31,22 @@
   text-align: center;
 }
 .field-labels {
-  display: flex;
+  display: grid;
+  grid-template-rows: 34px 21px 21px;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  padding: 2px 8px;
-  gap: 4px 12px;
+  justify-items: center;
+  padding-block: 1px 7px;
   font-size: 13px;
+  color: var(--muted);
 }
 .field-context {
+  padding: 0 14px 9px;
+  line-height: 1.5;
   color: var(--muted);
   font-size: 12px;
 }
 .open-field {
-  height: 36px;
+  height: 32px;
   border-radius: 9px;
   font-size: 14px;
   font-weight: 750;
@@ -201,9 +203,6 @@
   padding: 6px 0;
 }
 @media (max-width: 640px) {
-  .field-labels {
-    padding-inline: 7px;
-  }
   .open-field {
     padding: 0 8px;
     font-size: 13px;
@@ -334,13 +333,6 @@
   justify-content: stretch;
   justify-items: stretch;
 }
-.field-bar .field-scroll {
-  scrollbar-width: none;
-}
-.field-bar .field-scroll::-webkit-scrollbar {
-  display: none;
-}
-
 .live-player .book-slip :is(small, a, b) {
   line-height: 1.3;
 }
@@ -397,19 +389,6 @@
   padding: 1px 5px;
   border-radius: 5px;
 }
-.form-runner :is(span, strong) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  width: min(100%, 162px);
-  justify-self: center;
-}
-.form-runner small {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--muted);
-}
 .form-runner:is(:hover, :focus-visible, [aria-pressed='true']) {
   border-color: var(--silk);
 }
@@ -429,25 +408,38 @@
   }
 }
 @media (max-width: 840px) {
-  .field-summary[data-small='true'] .field-scroll {
+  .field-summary {
+    grid-template-columns: minmax(0, 1fr);
+    --columns: minmax(0, 1.42fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .field-labels,
+  .field-bar .form-runner {
+    grid-template-columns: var(--columns);
+    grid-template-rows: auto;
+    padding: 0 3px;
+    font-size: clamp(11px, 3.35vw, 13px);
+    line-height: 1.25;
+    min-height: 32px;
+  }
+  .field-bar .form-runner {
+    min-height: 44px;
+    align-content: center;
+  }
+  .field-scroll {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0,1fr));
+    grid-template-columns: minmax(0, 1fr);
+    max-height: 246px;
+    overflow: auto;
+    scroll-snap-type: y proximity;
+    overscroll-behavior: contain;
   }
-  .field-summary[data-small='true'] .form-runner {
-    padding: 2px 7px 6px;
-    grid-template-rows: 30px 20px 20px;
-    font-size: 12px;
-  }
-  .form-runner small {
-    font-size: 11px;
-  }
-  .field-summary[data-small='true'] .form-runner b {
+  .form-runner b {
     flex-wrap: wrap;
-    line-height: 1.1;
     gap: 2px 4px;
+    white-space: normal;
   }
-  .field-summary[data-small='true'] .form-runner:last-child:nth-child(odd) {
-    grid-column: 1/-1;
+  .field-context {
+    font-size: 11px;
   }
 }
 .live-player .field-bar .live-ticket {

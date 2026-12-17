@@ -104,7 +104,6 @@ const checkMap = (value) => {
   assert.equal(digest, value.poolMapHash);
   return digest;
 };
-checkMap(read("wide-map.json"));
 assert.equal(
   new Set(Object.values(p.targets)).size,
   Object.keys(p.targets).length,

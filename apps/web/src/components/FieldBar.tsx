@@ -46,7 +46,7 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
     }
   }, [expanded, choice])
   const n = form.blocks.length
-  const hits = zh ? (n ? '近 ' + n + ' 块命中率' : '近期命中率') : n ? 'Hits · last ' + n : 'Recent hits'
+  const hits = zh ? (n ? '近 ' + n + ' 块命中率' : '近期命中率') : n ? 'Hits · last ' + n : 'Hits · recent'
   const share = zh ? '本场下注占比' : 'Stake share'
   const windowLabel = zh
     ? n ? '最新 ' + n + ' 个 BTC 区块，单块奖励占比达到 90% 算命中' : '暂无近期 BTC 区块数据'
@@ -64,6 +64,7 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
       list.querySelector<HTMLElement>('[data-focus=true]') ??
       list.querySelector<HTMLElement>('[aria-pressed=true]')
     list.scrollLeft = target ? target.offsetLeft - (list.clientWidth - target.offsetWidth) / 2 : 0
+    list.scrollTop = target ? target.offsetTop - (list.clientHeight - target.offsetHeight) / 2 : 0
   }, [visible, position])
   const name = (i: number) => '#' + (i + 1) + ' ' + silk(i, zh)
   const rate = (i: number) => (n ? formatShare(BigInt(form.counts[i]), BigInt(n)) : '–')
@@ -92,9 +93,8 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
               <span aria-hidden="true">{expanded ? '⌃' : '›'}</span>
             </button>
           ) : <b>{profile ? action : zh ? '赛马对比' : 'Compare'}</b>}
-          <span className="field-context">
-            {windowLabel} · {zh ? '下注占比按本场入围金额计算' : 'Share is based on admitted stakes this round'}
-          </span>
+          <span>{hits}</span>
+          <span>{share}</span>
         </div>
         <div className="field-scroll" ref={strip}>
           {order.map((i) => (
@@ -122,11 +122,14 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
                   </svg>
                 )}
               </b>
-              <span><small>{zh ? '命中率' : 'Hit rate'}</small>{rate(i)}</span>
-              <strong><small>{share}</small>{ratio(i)}</strong>
+              <span>{rate(i)}</span>
+              <strong>{ratio(i)}</strong>
             </button>
           ))}
         </div>
+      </div>
+      <div className="field-context">
+        {windowLabel} · {zh ? '下注占比按本场入围金额计算' : 'Share is based on admitted stakes this round'}
       </div>
       <div id={id} hidden={!expanded}>
         {expanded && (
