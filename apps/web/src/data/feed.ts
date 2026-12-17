@@ -107,6 +107,7 @@ function summary(value: unknown) {
     outcome,
     height: number(r.height),
     roundRef: point(r.roundRef),
+    ...(r.observerIdentity ? { observer: { operator: hash(record(r.observerIdentity).operator), genesis: hash(record(r.observerIdentity).genesis) } } : {}),
     openingRef: r.openingRef === undefined ? undefined : point(r.openingRef),
     mappingBytes: r.mappingBytes === undefined ? undefined : text(r.mappingBytes),
     termsHash: r.termsHash === undefined ? undefined : hash(r.termsHash),

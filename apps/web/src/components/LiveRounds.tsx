@@ -1,3 +1,4 @@
+import { Transparency } from './Transparency.tsx'
 import { loadTickets, ownRunners, paidFinish, type Finish } from '../lib/finish.ts'
 import { formFor } from '../lib/form.ts'
 import { useReplay } from '../lib/useReplay.ts'
@@ -487,6 +488,7 @@ function Round({
           </section>
         </div>
         <aside className="live-stack">
+          <Transparency {...{ r, data, stale }} />
           <SubmittedBets
             hashes={hashes}
             roster={stale || roster?.failed ? undefined : roster?.value}
@@ -505,7 +507,7 @@ function Round({
                 {(t.zh ? '已入围' : 'Admitted')} · {r.count} / {r.terms.maxBets} · {t.deadline} <time dateTime={new Date(r.terms.betDeadline * 1000).toISOString()} title={new Date(r.terms.betDeadline * 1000).toUTCString()}>{time(r.terms.betDeadline, t.zh)}</time>
               </p>
             )}
-            {r.fee !== null && (
+            {r.fee !== null && !(data.network === 'Testnet3' && r.observer?.genesis === data.genesis) && (
               <p>
                 {t.commission} · {formatCkb(r.fee)}
               </p>

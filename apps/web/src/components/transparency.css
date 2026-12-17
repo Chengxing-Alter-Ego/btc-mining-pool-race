@@ -1,0 +1,54 @@
+.transparency {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.transparency dl,
+.transparency h3 {
+  margin: 0;
+}
+.transparency h3 {
+  font-size: 14px;
+}
+.transparency dl > div,
+.transparency nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  font-size: 13px;
+  padding: 5px 0;
+}
+.transparency dd {
+  margin: 0 0 0 auto;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.transparency small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.transparency dd small {
+  display: inline;
+  margin-right: 6px;
+}
+.transparency a,
+.transparency summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.transparency details a {
+  display: block;
+  margin: 6px 0;
+}
+.observed-cost {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
