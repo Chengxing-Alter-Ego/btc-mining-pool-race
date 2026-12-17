@@ -1,4 +1,4 @@
-import { silks, subject, type Field } from './runners.ts'
+import { silks, silk, subject, followed, type Field } from './runners.ts'
 
 // Distances are in track coordinates. Positive x is down the track, y=0 is the ground.
 type Point = { x: number; y: number }
@@ -19,7 +19,7 @@ export function blockSeed({ btc, art }: Tips) {
   return n >>> 0
 }
 function horse(lane: number, count: number) {
-  return { sx: (lane+0.5)/count, depth: depthAt(lane,count), focus: 0,
+  return { sx: (lane+0.5)/count, depth: depthAt(lane,count), focus: 0, follow: 0,
     x: 0.24 + lane * 0.47 / max(1,count-1), v: 0, stride: lane * 0.33, effort: 0, reach: 1 }
 }
 export function raceState(tips: Tips) {
@@ -141,7 +141,11 @@ function frameCamera(r: Race, lens:number, blend:number) {
   const tx = pin === null ? (wide ? 0.5 : 0.5 + 0.15*sin(r.t*0.29)) : r.horses[pin].sx
   r.camera = lerp(r.camera,tx,lens)
   r.close = lerp(r.close,typeof finish === 'number' ? 1 : wide ? 0 : pin === null ? 0.32 : 0.94,lens)
-  for(const [i,h] of r.horses.entries()) h.focus = lerp(h.focus,Number(pin===i),blend)
+  const target = followed(field,finish)
+  for(const [i,h] of r.horses.entries()) {
+    h.focus = lerp(h.focus,Number(pin===i),blend)
+    h.follow = lerp(h.follow,Number(target===i),1-(1-blend)**3)
+  }
 }
 
 function compose(r: Race, dt:number) {
@@ -194,6 +198,11 @@ function compose(r: Race, dt:number) {
   }
 }
 
+// Ground contact for the distant fence in the same 244-unit plane as the hooves.
+export function railBase(count:number) {
+  return count>6 ? 79 : 100
+}
+
 // A banked side view: the near rail moves farther than the skyline. The lens
 // magnifies the tracked runner while reserving space for both ends of the field.
 export function projectField(r:Race,w:number) {
@@ -201,17 +210,24 @@ export function projectField(r:Race,w:number) {
   const packed = n>6
   const span = min(w,1160)
   const size = min(1,span/(packed?470:620))*min(1,1.49/Math.sqrt(n))
-  const pan = (0.5-r.camera)*0.105*r.close
+  const tracking = r.horses.reduce((v,h)=>v+h.follow,0)
+  const pan = (0.5-r.camera)*(0.105+0.22*tracking)*r.close
   const resting = r.tips.finish==='pasture'
   return r.horses.map((h,i) => {
     const z = h.depth
-    const k = size*(0.80 + z*0.25)*(0.89 + 0.12*r.zoom + 0.21*h.focus)
+    const normal = size*(0.80 + z*0.25)*(0.89 + 0.12*r.zoom + 0.21*h.focus)
+    // Enlarge the subject around its saddle. Preserve the order in track space.
+    const k = lerp(normal,max(normal,min(1,span/380)*(packed ? 0.57+z*0.07 : 0.94)),h.follow)
     const spread = (packed?0.76:0.53) + 0.042*r.close
-    const u = 0.5 + (h.sx-0.5)*spread*(0.95+0.05*z) + pan*(0.78+0.22*z)
+    const track = 0.5 + (h.sx-0.5)*spread*(0.95+0.05*z)
+    // Pan further in the middle, tapering off before the frame edges.
+    const u = track + pan*(0.78+0.22*z)*lerp(1,4*track*(1-track),tracking)
     const guard = 127*k+3
     const x = w-span+max(guard,min(span-guard,span*u))
-    const centre = (packed ? 81+z*103 : 80+z*77) + (resting?0:1.3*sin(r.t*0.46+i))
-    const y = min(228,centre+78*k)
+    const centre = (packed ? 87+z*98 : 86+z*71) + (resting?0:1.3*sin(r.t*0.46+i))
+    // Ease the farthest saddle down enough to clear the name and camera controls.
+    const saddle = lerp(centre,max(centre,103),h.follow)
+    const y = min(226,max(railBase(n)+15,saddle+78*k))
     return {i,x,y,k,z}
   }).sort((a,b)=>a.z-b.z)
 }
@@ -603,7 +619,8 @@ function fireworks(c:Pen,w:number,t:number,color:string) {
   }
 }
 function horizon(c: Pen,w: number,r: Race) {
-  const skyline = r.horses.length > 6 ? 0.72 : 0.93
+  const edge = railBase(r.horses.length)
+  const skyline = (edge-9)/131
   c.save()
   c.scale(1,skyline)
   const fade = clamp(r.age/4)
@@ -711,11 +728,11 @@ function horizon(c: Pen,w: number,r: Race) {
     const u=x+sin(i*412+t*0.31)*(25+60*depth)
     line(c,u-5,133+depth*111,u+noise(i+3)*41,133+depth*111,light+'38',0.45+depth*0.75)
   }
-  for(let j=0;j<3;j++) {
-    const v=131+j*6
-    line(c,0,v,w,v,light+(j===0?'e6':'71'),j===0?1.7:0.75)
-  }
-  for(let k=-wrap(t*206,86);k<w+14;k+=86)line(c,k,131,k-5,153,sky,2)
+  // Keep the rail and every post at the far edge, behind every racing line.
+  const base = 131 + (edge-131*skyline)*113/(244-131*skyline)
+  for(let k=-wrap(t*206,86);k<w+14;k+=86)line(c,k,131,k-1,base,light+'79',1.25)
+  line(c,0,131,w,131,light+'ad',1.1)
+  line(c,0,base,w,base,night+'87',0.8)
   // Gates reveal a moving rhythm even during quiet blocks.
   for (let p=-wrap(t*107,330);p<w+40;p+=330) {
     const q=0.5+0.5*sin(0.68*t)
@@ -749,7 +766,35 @@ function horizon(c: Pen,w: number,r: Race) {
 }
 
 
-export function paintRace(c: Pen, width: number, height: number, r: Race) {
+// A stable nameplate in the sky points to the saddle, even during a crossing.
+function locator(c:Pen,w:number,x:number,y:number,i:number,zh:boolean,packed:boolean) {
+  const color = coats[i][0]
+  const title = '#'+(i+1)+' '+silk(i,zh)
+  const half = zh ? 37 : 50
+  // The left edge blends into the pot on desktop.
+  const cx = max(half+max(6,w*0.13),min(w-half-6,x))
+  // Stay below the toolbar at the two minimum canvas heights (220 and 192 px).
+  const cy = packed ? 58 : 67
+  c.save()
+  c.lineCap='round'
+  line(c,cx,cy,x,y-13,'#061423c9',3.8)
+  line(c,cx,cy,x,y-13,'#ffffff',1.6)
+  c.fillStyle = '#071323'
+  c.beginPath()
+  c.roundRect(cx-half,cy-11,2*half,22,7)
+  c.fill()
+  c.lineWidth=1.6
+  c.strokeStyle=color
+  c.stroke()
+  c.fillStyle='#ffffff'
+  c.font='800 12px system-ui'
+  c.textAlign='center'
+  c.textBaseline='middle'
+  c.fillText(title,cx,cy,half*2-6)
+  c.restore()
+}
+
+export function paintRace(c: Pen, width: number, height: number, r: Race, zh=false) {
   const w = 244*width/height
   c.save()
   c.scale(height / 244, height / 244)
@@ -768,7 +813,23 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
       c.fillRect(x-i*0.7+j*6,128+6*i,6,6)
     }
   }
-  for(const {i,x,y,k} of field) {
+  const target=followed(r.tips.field,r.tips.finish)
+  // Ground effects stay behind the entire field, even when a far runner
+  // moves into the foreground for a close-up.
+  for (const {i,x,y,k} of field) {
+    const color=coats[i][0]
+    const focus=r.horses[i].focus
+    if(focus>0.01) {
+      c.save()
+      c.globalAlpha=focus
+      ellipse(c,{x,y:y+k},116*k,7*k,color+'70')
+      c.restore()
+    }
+    ellipse(c,{x,y:y+k},123*k,5*k,'#020612bd')
+    if(!resting) line(c,x-210*k,y+2*k,x+92*k,y+2*k,color+'57',1.5*k)
+  }
+  type Position = (typeof field)[number]
+  function paintHorse({i,x,y,k}:Position) {
     const h = r.horses[i]
     c.save()
     c.translate(x,y)
@@ -778,16 +839,13 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
       c.save()
       c.globalAlpha=h.focus
       halo(c,0,-65,150,color)
-      ellipse(c,{x:0,y:1},116,7,color+'70')
       c.restore()
     }
-    ellipse(c,{x:0,y:1},123,5,'#020612bd')
     if(resting){
       runner(c,i,r.t+i*4.33,h.stride,0.15,1,true)
       c.restore()
-      continue
+      return
     }
-    line(c,-210,2,92,2,color+'57',1.5)
     const power = h.effort
     for(let j=0;j<4;j++) {
       const start = -30 - j*18
@@ -804,8 +862,8 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
     runner(c,i,r.distance + i*1.28,h.stride,h.effort,h.reach,false,k<0.43)
     c.restore()
   }
-  // Draw the numbers last so a closer runner cannot cover a saddle number.
-  if (r.tips.field) for(const pos of field) {
+  function paintBadge(pos:Position) {
+    if (!r.tips.field) return
     const {i,k}=pos
     const x=pos.x-13*k, y=pos.y-78*k
     const focus=r.horses[i].focus
@@ -813,7 +871,8 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
     const color=coats[i][0], boost=champion===i || (!resting && champion===null && r.tips.field.hit===i)
     c.save()
     c.translate(x,y)
-    const radius=min(13,max(7.5,12*k))+focus*1.5
+    const locked=i===target
+    const radius=locked ? 12 : min(13,max(7.5,12*k))+focus*1.5
     if(mine || focus>0.04) {
       c.save()
       c.globalAlpha=mine?1:focus
@@ -824,7 +883,7 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
         c.lineWidth=1.7
         c.stroke()
       }
-      if(champion!==i && focus>0.04){
+      if(champion!==i && target===null && focus>0.04){
         c.globalAlpha=focus
         c.translate(0,-radius-7+sin(r.t*3))
         shape(c,'M-6 -5 L0 0 L6 -5 L6 -1 L0 4 L-6 -1 Z','#ffffff','#071629',1)
@@ -837,7 +896,10 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
       shape(c,'M-11 -6 L-5 -1 L0 -9 L5 -1 L11 -6 L8 4 H-8Z','#ffe181','#70501e')
       c.restore()
     }
-    if (boost) {
+    if (locked) {
+      ellipse(c,{x:0,y:0},radius+3.5,radius+3.5,'#071222')
+      ellipse(c,{x:0,y:0},radius+2.5,radius+2.5,mine?'#ffe88b':'white')
+    } else if (boost) {
       halo(c,0,0,36,color)
       c.beginPath()
       c.arc(0,0,radius+4+sin(6*r.t),0,turn)
@@ -853,6 +915,18 @@ export function paintRace(c: Pen, width: number, height: number, r: Race) {
     c.textBaseline='middle'
     c.fillText(String(i+1),0,0.3)
     c.restore()
+  }
+  // Keep all numbers above the pack. In a close-up the subject must also
+  // clear its neighbours' badges when two runners cross.
+  for(const pos of field) if(pos.i!==target) paintHorse(pos)
+  for(const pos of field) if(pos.i!==target) paintBadge(pos)
+  const tracked=target===null ? undefined : field.find(p=>p.i===target)
+  if(tracked) {
+    c.fillStyle=gradient(c,0,25,0,225,'#06132800','#03112666','#03112660')
+    c.fillRect(0,0,w,244)
+    paintHorse(tracked)
+    paintBadge(tracked)
+    locator(c,w,tracked.x-13*tracked.k,tracked.y-78*tracked.k,tracked.i,zh,field.length>6)
   }
   c.restore()
 }

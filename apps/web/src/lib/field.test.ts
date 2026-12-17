@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { raceState, advance, stillRace, paintRace, projectField, type Tips } from './gallop.ts'
-import { silks, silk, subject } from './runners.ts'
+import { raceState, advance, stillRace, paintRace, projectField, railBase, type Tips } from './gallop.ts'
+import { silks, silk, subject, followed } from './runners.ts'
 import { formFor } from './form.ts'
 
 function field(n: number) {
@@ -120,4 +120,78 @@ it('R-94: a reduced-motion frame can follow a horse without advancing the race',
   expect(r.close).toBe(0)
   expect(r.t).toBe(0)
   expect(r.horses.map(h=>h.x)).toEqual(positions)
+})
+
+it('R-94: every contact shadow is inside the course, including the smallest back row', () => {
+  for (const n of [2,4,5,6,7,8,12,16,24,32]) {
+    for (const w of [235,340,660,1150]) {
+      for (const finish of [undefined, 'pasture', 0] as const) {
+        const tips: Tips = { field:field(n), finish }
+        const race = raceState(tips)
+        stillRace(race,tips)
+        for (const { y,k } of projectField(race,w)) {
+          expect(y-6*k).toBeGreaterThan(railBase(n)+7)
+          expect(y+6*k).toBeLessThan(244)
+        }
+      }
+    }
+  }
+})
+
+it('R-94: tracking keeps the chosen horse readable in a crowd, separate from the block boost', () => {
+  const r = raceState({field:field(32)})
+  const seen = (i:number) => projectField(r,660).find(p=>p.i===i)!
+  stillRace(r,{field:{...field(32),view:'wide'}})
+  const original = seen(11).k
+  stillRace(r,{field:{...field(32),view:11,mine:[26]}})
+  expect(seen(11).k).toBeGreaterThan(original*1.65)
+  expect(seen(11).k).toBeGreaterThan(seen(31).k)
+  // Leave the nameplate and the controls above a far-side saddle on a phone.
+  for (const n of [2,4,8,32]) {
+    const edge = raceState({field:field(n)})
+    stillRace(edge,{field:{...field(n),view:0}})
+    const back = projectField(edge,360).find(p=>p.i===0)!
+    expect(back.y-78*back.k).toBeGreaterThanOrEqual(100)
+  }
+  expect(followed(r.tips.field)).toBe(11)
+  expect(followed({...field(32),mine:[26]})).toBe(26)
+  expect(followed({...field(32),mine:[26],view:'wide'})).toBeNull()
+  expect(followed(field(32))).toBeNull()
+})
+
+it('R-94: a single bilingual locator survives crossings and clears in wide, payout and refund views', () => {
+  const labels:string[] = []
+  const grad = {addColorStop(){}}
+  const ctx = new Proxy({
+    createLinearGradient:()=>grad,createRadialGradient:()=>grad,
+    fillText:(s:string)=>labels.push(s),
+    set fillStyle(color:unknown) {
+      if(color==='#020612bd') labels.push('contact shadow')
+    },
+    // Record the boundary between the background pack and the follow layer.
+    fillRect:(x:number,y:number,w:number,h:number)=>{
+      if(x===0 && y===0 && w===340 && h===244) labels.push('shade')
+    },
+  },{get:(obj,key)=> Reflect.get(obj,key) ?? (()=>{})})
+  vi.stubGlobal('Path2D',class {})
+  try {
+    const r = raceState({field:field(32)})
+    function draw(tips:Tips,zh=true) {
+      labels.length=0
+      stillRace(r,tips)
+      paintRace(ctx as unknown as CanvasRenderingContext2D,340,244,r,zh)
+      expect(labels.filter(s=>/^\d+$/.test(s))).toHaveLength(32)
+      expect(labels.slice(0,32)).toEqual(Array(32).fill('contact shadow'))
+      return labels.filter(s=>s.startsWith('#'))
+    }
+    const mine={...field(32),mine:[26]}
+    expect(draw({field:{...mine,view:11}})).toEqual(['#12 琥珀'])
+    expect(labels.slice(-3)).toEqual(['shade','12','#12 琥珀'])
+    expect(draw({field:mine},false)).toEqual(['#27 Orchid'])
+    expect(labels.slice(-3)).toEqual(['shade','27','#27 Orchid'])
+    expect(draw({field:{...mine,view:'wide'}})).toEqual([])
+    expect(labels).not.toContain('shade')
+    expect(draw({field:mine,finish:31})).toEqual([])
+    expect(draw({field:mine,finish:'pasture'})).toEqual([])
+  } finally { vi.unstubAllGlobals() }
 })

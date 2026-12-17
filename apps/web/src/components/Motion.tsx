@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCopy } from '../copy/index.ts'
 import { advance, stillRace, paintRace, raceState, type Tips } from '../lib/gallop.ts'
-import { kit, silk, subject, type View } from '../lib/runners.ts'
+import { kit, silk, subject, followed, type View } from '../lib/runners.ts'
 import { left } from '../lib/market.ts'
 
 export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, replayHeight, follow }: Tips & { follow?: (view:View)=>void; resultLabel?:string; onPause?: (value:boolean)=>void; replayHeight?:number }) {
@@ -27,8 +27,9 @@ export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, r
   const [paused, pause] = useState(false)
   const zh = useCopy().zh
   const view = field?.view ?? 'auto'
-  const target = subject(paused?race.tips.field:field,finish)
-  const pinned = target !== null && (typeof view === 'number' || !!field?.mine?.includes(target))
+  const shownField = paused ? race.tips.field : field
+  const target = subject(shownField,finish)
+  const pinned = followed(shownField,finish) !== null
   useEffect(() => {
     tips.current = { ckb, btc, art, field, finish }
   }, [ckb, btc, art, field, finish])
@@ -69,7 +70,7 @@ export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, r
       const next = {...tips.current,scenery,hour}
       if (motion.matches) stillRace(race,next)
       else advance(race,next,dt)
-      paintRace(ctx!, width, height, race)
+      paintRace(ctx!, width, height, race,zh)
       if (!el!.dataset.painted) el!.dataset.painted = 'true'
     }
     function update() {
@@ -93,7 +94,7 @@ export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, r
       document.removeEventListener('visibilitychange', update)
       cancelAnimationFrame(frame)
     }
-  }, [paused, race])
+  }, [paused, race, zh])
   // With reduced motion, refresh the still when the selected view or field changes.
   useEffect(() => {
     const el=canvas.current
@@ -101,8 +102,8 @@ export function RaceWind({ ckb, btc, art, field, finish, resultLabel, onPause, r
     const pen=el.getContext('2d')
     if(!pen || !window.Path2D || !el.width || !el.height) return
     stillRace(race,tips.current)
-    paintRace(pen,el.width,el.height,race)
-  }, [field,finish,paused,race])
+    paintRace(pen,el.width,el.height,race,zh)
+  }, [field,finish,paused,race,zh])
   const label = paused ? (zh ? '继续赛马动画' : 'Resume animation') : zh ? '暂停赛马动画' : 'Pause animation'
   const screenLabel = expanded ? (zh ? '退出全屏' : 'Exit fullscreen') : (zh ? '全屏观赛' : 'View fullscreen')
   const hint = zh ? '最新 BTC 区块驱动的动画，与开奖结果无关' : 'Art driven by the latest BTC block, independent of payouts'

@@ -41,6 +41,14 @@ export function subject(field?: Field, finish?: number | 'pasture') {
   return field.mine?.find(valid) ?? field.hit
 }
 
+// Only an explicit choice or an admitted ticket locks the camera. A BTC match
+// may boost another runner at the same time.
+export function followed(field?: Field, finish?: number | 'pasture') {
+  if (!field || finish !== undefined || field.view === 'wide') return null
+  const target = subject(field)
+  return target !== null && (field.view === target || field.mine?.includes(target)) ? target : null
+}
+
 export function confirmationText(got: number, need: number, zh: boolean) {
   const remaining = Math.max(0, need - got)
   if (!remaining) return zh ? '开局已确认' : 'Opening confirmed'
