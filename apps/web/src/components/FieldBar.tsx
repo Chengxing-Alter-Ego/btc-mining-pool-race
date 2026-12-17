@@ -47,7 +47,10 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
   }, [expanded, choice])
   const n = form.blocks.length
   const hits = zh ? (n ? '近 ' + n + ' 块命中率' : '近期命中率') : n ? 'Hits · last ' + n : 'Recent hits'
-  const share = zh ? '下注占比' : 'Stake share'
+  const share = zh ? '本场下注占比' : 'Stake share'
+  const windowLabel = zh
+    ? n ? '最新 ' + n + ' 个 BTC 区块，单块奖励占比达到 90% 算命中' : '暂无近期 BTC 区块数据'
+    : n ? 'Latest ' + n + ' BTC blocks · A hit requires at least 90% of the block reward' : 'Recent BTC blocks unavailable'
   const focus = typeof view === 'number' ? view : view === 'auto' ? mine[0] : undefined
   const visible = focus ?? choice
   const order = r.groups.map((_, i) => i)
@@ -89,8 +92,9 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
               <span aria-hidden="true">{expanded ? '⌃' : '›'}</span>
             </button>
           ) : <b>{profile ? action : zh ? '赛马对比' : 'Compare'}</b>}
-          <span>{hits}</span>
-          <span>{share}</span>
+          <span className="field-context">
+            {windowLabel} · {zh ? '下注占比按本场入围金额计算' : 'Share is based on admitted stakes this round'}
+          </span>
         </div>
         <div className="field-scroll" ref={strip}>
           {order.map((i) => (
@@ -118,7 +122,7 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
                   </svg>
                 )}
               </b>
-              <span><small>{hits}</small>{rate(i)}</span>
+              <span><small>{zh ? '命中率' : 'Hit rate'}</small>{rate(i)}</span>
               <strong><small>{share}</small>{ratio(i)}</strong>
             </button>
           ))}
@@ -127,15 +131,10 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
       <div id={id} hidden={!expanded}>
         {expanded && (
           <>
-            <div className="field-note">
-              {zh
-                ? '命中率只反映近期 BTC 区块，下注占比按本期入围金额计算。'
-                : 'Hits reflect recent BTC blocks. Shares use admitted stakes this period.'}
-            </div>
             <div className="runner-options">
               <div className="option-head">
                 <span>{zh ? '赛马 / 矿池' : 'Horse / pool'}</span>
-                <span>{hits}</span>
+                <span>{zh ? '命中率' : 'Hit rate'}</span>
                 <span>{share}</span>
               </div>
               {r.groups.map((g, i) => (

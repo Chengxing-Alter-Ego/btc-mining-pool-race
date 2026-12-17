@@ -9,7 +9,8 @@
 }
 .field-summary {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
   padding: 8px;
 }
 .field-scroll {
@@ -21,17 +22,25 @@
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
-.field-labels,
 .form-runner {
   display: grid;
-  grid-template-rows: 36px 21px 21px;
+  grid-template-rows: 34px 21px 21px;
   align-items: center;
   white-space: nowrap;
   color: var(--muted);
   text-align: center;
 }
 .field-labels {
-  padding-inline: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 2px 8px;
+  gap: 4px 12px;
+  font-size: 13px;
+}
+.field-context {
+  color: var(--muted);
   font-size: 12px;
 }
 .open-field {
@@ -51,7 +60,7 @@
 }
 .form-runner {
   flex: 1 0 172px;
-  padding: 0 6px;
+  padding: 0 6px 6px;
   scroll-snap-align: start;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -77,7 +86,6 @@
 .runner-options button[aria-pressed='true'] {
   background: color-mix(in srgb, var(--silk) 9%, transparent);
 }
-.field-note,
 .field-choice {
   border-top: 1px solid var(--line);
   padding: 6px 16px;
@@ -208,7 +216,6 @@
   .form-runner b {
     font-size: 12px;
   }
-  .field-note,
   .field-choice {
     padding: 8px 10px;
     font-size: 12px;
@@ -327,9 +334,6 @@
   justify-content: stretch;
   justify-items: stretch;
 }
-.field-bar .field-labels {
-  align-content: start;
-}
 .field-bar .field-scroll {
   scrollbar-width: none;
 }
@@ -393,8 +397,18 @@
   padding: 1px 5px;
   border-radius: 5px;
 }
+.form-runner :is(span, strong) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: min(100%, 162px);
+  justify-self: center;
+}
 .form-runner small {
-  display: none;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
 }
 .form-runner:is(:hover, :focus-visible, [aria-pressed='true']) {
   border-color: var(--silk);
@@ -415,17 +429,6 @@
   }
 }
 @media (max-width: 840px) {
-  .field-summary[data-small='true'] {
-    grid-template-columns: minmax(0,1fr);
-    gap: 6px;
-  }
-  .field-summary[data-small='true'] .field-labels {
-    display: block;
-    text-align: left;
-  }
-  .field-summary[data-small='true'] .field-labels span {
-    display: none;
-  }
   .field-summary[data-small='true'] .field-scroll {
     display: grid;
     grid-template-columns: repeat(2, minmax(0,1fr));
@@ -435,17 +438,8 @@
     grid-template-rows: 30px 20px 20px;
     font-size: 12px;
   }
-  .field-summary[data-small='true'] .form-runner :is(span,strong) {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 3px;
-  }
-  .field-summary[data-small='true'] .form-runner small {
-    display: inline;
+  .form-runner small {
     font-size: 11px;
-    font-weight: 400;
-    color: var(--muted);
   }
   .field-summary[data-small='true'] .form-runner b {
     flex-wrap: wrap;
