@@ -1,3 +1,4 @@
+import { refundTest } from '../../../../deployments/testnet3-v4/assistance.json'
 import { useEffect, useState } from 'react'
 import { useCopy } from '../copy/index.ts'
 import { type RoundSummary, type Snapshot } from '../data/feed.ts'
@@ -92,6 +93,16 @@ export function Transparency({ r, data, stale }: { r: RoundSummary; data: Snapsh
               <dd>{report.unsealed}</dd>
             </div>
           </dl>
+          {report.periods.some(p => p.status === 'unsealed' && p.open === refundTest.open &&
+            p.ckb.some(v => v.tx === refundTest.refund) && p.ckb.some(v => v.tx === refundTest.close)) && (
+            <small>
+              <a href="https://github.com/EthanYuan/btc-mining-pool-race/issues/45" target="_blank" rel="noreferrer">
+                {t.zh ? '第 5 场 · 退款流程测试' : 'Race 5 · Refund test'}
+              </a> · <a href={'https://pudge.explorer.nervos.org/transaction/' + refundTest.refund} target="_blank" rel="noreferrer">
+                {t.zh ? '5 笔均已全额退回' : 'All 5 bets fully refunded'} ↗
+              </a>
+            </small>
+          )}
           <small>{c.basis}</small>
           <small>
             {c.pools} {report.pools.length} · {c.sealed} {report.sealed} · {c.pending} {report.pending}

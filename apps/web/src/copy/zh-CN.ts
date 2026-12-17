@@ -10,7 +10,7 @@ export const zhCN: Copy = {
     title: '主办方监督记录',
     all: '已封盘漏单率',
     early: '提前 ≥10 分钟漏单率',
-    unsealed: '到期未封盘',
+    unsealed: '未封盘结束',
     pools: '奖池',
     sealed: '已封盘',
     pending: '进行中',

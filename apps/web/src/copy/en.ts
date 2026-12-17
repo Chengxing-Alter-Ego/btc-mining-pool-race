@@ -9,7 +9,7 @@ export const en = {
     title: 'Operator record',
     all: 'Sealed omissions',
     early: 'Omissions ≥10 min early',
-    unsealed: 'Never sealed',
+    unsealed: 'Ended without sealing',
     pools: 'Pools',
     sealed: 'Sealed',
     pending: 'Pending',

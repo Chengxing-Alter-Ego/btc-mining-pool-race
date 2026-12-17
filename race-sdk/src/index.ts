@@ -10,6 +10,7 @@ import {
 } from "@ckb-ccc/bitcoin";
 export {
   readCoinbase,
+  commitmentScript, checkCommitment, parseBitcoin, decodeClient,
   scanCommitments,
   proofRpc,
   assertSignedPsbt,

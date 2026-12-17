@@ -1,3 +1,6 @@
+import { Assistance } from './Assistance.tsx'
+import { isPublicRace } from '../lib/assist.ts'
+import { Intermission } from './Intermission.tsx'
 import { Transparency } from './Transparency.tsx'
 import { loadTickets, ownRunners, paidFinish, type Finish } from '../lib/finish.ts'
 import { formFor } from '../lib/form.ts'
@@ -226,6 +229,9 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
         {cursor && !older && <p role="status">{f.loadingPage}</p>}
         {cursor && page && <small>{f.snapshot} #{formatInt(page.at.height)}</small>}
       </ScheduleStrip>
+      {enabled && !delayed && isPublicRace(source.profile, data) && data.lobby && !data.lobby.some(item => status(item) === f.active) && (
+        <Intermission data={data} />
+      )}
       {chosen && (
         <Track
           key={'track:'+roundId(chosen)}
@@ -426,6 +432,7 @@ function Round({
           {t.zh ? '查看链上交易' : 'View transaction'} ↗
         </a>
       </div>
+      <Assistance {...{r, data, stale}} profile={source.profile} />
       <div className="arena-grid">
         <div className="live-stack">
           <section className="race-book panel feed-panel" aria-label={f.list}>

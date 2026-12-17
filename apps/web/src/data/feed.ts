@@ -166,7 +166,8 @@ export function readSnapshot(value: unknown) {
   const v = record(value)
   check(v.readOnly === true && v.account === null)
   const status = oneOf(v.status, 'ready', 'unconfigured', 'stale')
-  const ckb = anchor(v.ckb)
+  const median = record(v.ckb).medianMs
+  const ckb = { ...anchor(v.ckb), ...(median == null ? {} : { medianMs: number(median) }) }
   const btc = record(v.bitcoin)
   const block = btc.block === null ? null : record(btc.block)
   const bitcoin = {
