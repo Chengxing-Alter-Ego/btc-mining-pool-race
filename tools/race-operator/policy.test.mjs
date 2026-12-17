@@ -35,8 +35,8 @@ test("R-92 | only approved transitions within per-transaction caps", () => {
   authorize(p, "r2-refund", 10000n, 3, false);
 });
 test("R-92 | spread openings, prefer oldest ready pool and reserve BTC for live rounds", () => {
-  assert.equal(slotCount([775, 775, 775, 775], 1, p), 11);
-  assert.equal(slotCount([454, 200], 1, p), -1);
+  assert.equal(slotCount([775, 775, 775, 775], 1, p), 15);
+  assert.equal(slotCount([454, 200], 1, p), 0);
   const options = [
     { letter: "A", previous: 2 },
     { letter: "B", previous: 1 },

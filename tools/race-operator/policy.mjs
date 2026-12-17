@@ -52,12 +52,52 @@ export function authorize(p, name, fee, next, opening) {
   if (m[2] === "open") assert.ok(opening && n === next && n >= p.firstJob);
   else assert.ok(n < next);
 }
-export const slotCount = (values, due, p) =>
-  values.reduce(
-    (s, v) =>
-      s + Math.max(0, Math.floor((v - p.changeFloor) / p.feePerCommitSat)),
-    0,
-  ) - due;
+// Keep the one-input price. Allow up to 69 additional vbytes per native
+// P2WPKH input, then verify the final signed size before broadcast.
+const maxInputs = 4;
+const extra = 69;
+export function commitFee(n) {
+  assert.ok(Number.isInteger(n) && n >= 1 && n <= maxInputs);
+  return 160 + extra * (n - 1);
+}
+// Values must be in descending order. Do not spend uneconomic dust.
+export function pickValues(values, p) {
+  let total = 0;
+  for (let i = 0; i < Math.min(values.length, maxInputs); i++) {
+    if (values[i] <= extra) break;
+    total += values[i];
+    const count = i + 1,
+      fee = commitFee(count),
+      change = total - fee;
+    if (change >= p.changeFloor) return { count, fee, change };
+  }
+}
+// Simulate confirmed change, never counting a coin twice. Collapse all
+// single-input runs arithmetically, then apply the same fallback as signing.
+export function slotCount(values, due, p) {
+  let slots = 0;
+  const small = [];
+  function reserve(v) {
+    const n = Math.max(0, Math.floor((v - p.changeFloor) / p.feePerCommitSat));
+    slots += n;
+    const change = v - n * p.feePerCommitSat;
+    if (change > extra) small.push(change);
+  }
+  values.forEach(reserve);
+  small.sort((a, b) => a - b);
+  while (small.length > 1) {
+    const pick = pickValues(small.slice(-maxInputs).reverse(), p);
+    if (!pick) break;
+    small.length -= pick.count;
+    slots++;
+    reserve(pick.change);
+    // Insert the residual change back into the sorted suffix.
+    for (let i = small.length - 1; i > 0 && small[i] < small[i - 1]; i--) {
+      [small[i], small[i - 1]] = [small[i - 1], small[i]];
+    }
+  }
+  return slots - due;
+}
 export function select(options, ready, count, elapsed, p) {
   if (count >= p.maxUnresolved || elapsed < p.intervalSeconds) return;
   return options

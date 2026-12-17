@@ -1,3 +1,4 @@
+import { available } from "./coins.mjs";
 import { config, select, slotCount } from "./policy.mjs";
 import { read, exists, fs, sats, assert, now } from "./core.mjs";
 export const policy = config(read("policy.json"));
@@ -16,19 +17,10 @@ export async function funding() {
   assert.equal(policy.feePerCommitSat, 160);
   assert.equal(policy.changeFloor, 295);
   const unspent = await sats(),
-    spent = new Set(
-      jobs()
-        .filter((n) => exists(prefix(n) + "commit.json"))
-        .map((n) => get(n, "commit").input),
-    );
-  const coins = unspent
-    .filter(
-      (x) =>
-        x.status.confirmed &&
-        !spent.has(x.txid + ":" + x.vout) &&
-        x.value >= 455,
-    )
-    .sort((a, b) => b.value - a.value);
+    receipts = jobs()
+      .filter((n) => exists(prefix(n) + "commit.json"))
+      .map((n) => get(n, "commit"));
+  const coins = available(unspent, receipts);
   const slots = slotCount(
     coins.map((x) => x.value),
     0,

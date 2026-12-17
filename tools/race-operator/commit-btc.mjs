@@ -2,7 +2,6 @@ import { funding, policy } from "./capacity.mjs";
 import { timeout } from "./timeout.mjs";
 import {
   r,
-  b,
   ccc,
   read,
   json,
@@ -19,7 +18,7 @@ import {
   key,
   error,
 } from "./core.mjs";
-import * as bitcoin from "@scure/btc-signer";
+import { plan, resolveInputs, signCommitment } from "./coins.mjs";
 
 const n = Number(process.argv[3]),
   pre = "r" + n + "-",
@@ -69,45 +68,29 @@ async function run() {
   assert.equal(policy.feePerCommitSat, 160);
   assert.ok(!exists("PAUSE") && !exists("STOP-WORKER"));
   assert.ok(Object.hasOwn(policy.targets, meta.letter));
-  const funds = await funding(),
-    row = funds.coins[0];
-  assert.ok(row, "waiting for confirmed Testnet3 change");
-  const prev = row.txid,
-    vout = row.vout;
-  assert.ok(row.value >= 455 && row.status.confirmed);
-  const previousTx = ccc.hexFrom(
-    (await (await fetch(api + "/tx/" + prev + "/hex")).text()).trim(),
+  const pick = plan((await funding()).coins, policy);
+  assert.ok(pick, "waiting for confirmed Testnet3 change");
+  const { inputs, outputs, fee } = await resolveInputs(
+    pick,
+    op.scriptPubKey,
+    async (id) => {
+      const res = await fetch(api + "/tx/" + id + "/hex", {
+        redirect: "error",
+        signal: AbortSignal.timeout(18000),
+      });
+      assert.ok(res.ok);
+      return ccc.hexFrom((await res.text()).trim());
+    },
   );
-  const t = b.parseBitcoin(previousTx);
-  assert.equal(t.txid, prev);
-  assert.equal(t.outputs[vout].script, op.scriptPubKey);
-  assert.equal(t.outputs[vout].amount, BigInt(row.value));
-  const fee = 160n,
-    outputs = [{ script: op.scriptPubKey, amount: BigInt(row.value) - fee }],
-    inputs = [{ previousTx, vout }];
   const unsigned = r.sealPsbt(d, z, confirm, bh, inputs, outputs, fee);
-  const tx = bitcoin.Transaction.fromPSBT(ccc.bytesFrom(unsigned), {
-    allowUnknownOutputs: true,
-    allowUnknownInputs: true,
-  });
-  assert.equal(tx.fee, fee);
-  assert.equal(tx.sign(key(0)), 1);
-  const verified = b.assertSignedPsbt(unsigned, ccc.hexFrom(tx.toPSBT()));
-  tx.finalize();
-  const hex = Buffer.from(tx.extract()).toString("hex");
-  assert.equal(verified.txid, tx.id);
-  assert.equal(verified.outputs.length, 2);
-  assert.equal(verified.outputs[0].amount, outputs[0].amount);
-  assert.ok(outputs[0].amount >= 295n);
-  assert.equal(verified.outputs[0].script, op.scriptPubKey);
-  assert.equal(verified.outputs[0].script, op.scriptPubKey);
-  assert.equal(verified.outputs[1].amount, 0n);
-  assert.ok(verified.outputs[1].script.startsWith("0x6a2442544343"));
-  b.checkCommitment(verified, {
-    outPoint: z.cell.outPoint,
-    blockHash: z.blockHash,
-  });
-  assert.ok(tx.vsize <= 159);
+  const tx = signCommitment(
+    unsigned,
+    pick,
+    op.scriptPubKey,
+    { outPoint: z.cell.outPoint, blockHash: z.blockHash },
+    key(0),
+  );
+  const { verified, hex } = tx;
   const record = {
     txid: tx.id,
     ckbSeal: seal.hash,
@@ -118,7 +101,7 @@ async function run() {
     vsize: tx.vsize,
     script: verified.outputs[1].script,
     bitcoinTip: bh,
-    input: prev + ":" + vout,
+    inputs: pick.inputs.map((c) => c.txid + ":" + c.vout),
   };
   console.log(json(record));
   if (!send) return;

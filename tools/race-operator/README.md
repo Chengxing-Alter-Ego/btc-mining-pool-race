@@ -42,7 +42,7 @@ node "$ROOT/tools/race-operator/start.mjs" --init
 node "$ROOT/tools/race-operator/start.mjs" --check
 ```
 
-Confirm the active events, next event number, Bitcoin height and free commitment slots. The operator needs one plain cell above 1,500 test CKB. Renewal preserves 1,200 CKB plus carry. A commitment costs 160 test satoshis and leaves at least 295 satoshis of change. Each CKB fee is capped at 0.01 test CKB. With players enabled, each needs at least 425 test CKB.
+Confirm the active events, next event number, Bitcoin height and free commitment slots. The operator needs one plain cell above 1,500 test CKB. Renewal preserves 1,200 CKB plus carry. Each commitment keeps at least 295 test satoshis in change. The worker prefers one confirmed input (160 sats). If none suffices, it tries up to four confirmed operator P2WPKH inputs in descending value order, adding 69 sats per additional input (229, 298 or 367 sats total). It checks the final signed size against a minimum of one sat/vB. No standalone sweep is required. Free slots project sequential reuse of confirmed change after reserving outstanding jobs. They do not imply that all commitments can be broadcast at once. Each new receipt records every spent outpoint in `inputs`. The worker also reads older single-`input` receipts. Each CKB fee is capped at 0.01 test CKB. With players enabled, each needs at least 425 test CKB.
 
 The next command signs and broadcasts continuously on testnet. Run a single worker per state directory. Stop older scripts and keep all other copies offline.
 
