@@ -105,6 +105,10 @@ function summary(value: unknown) {
     period,
     phase,
     outcome,
+    // Only a proof-based settlement has a decoded coinbase. A timeout
+    // refund with no choice cannot by itself establish a missed match.
+    ...(outcome === 'refund' && r.settledChoice === null && typeof r.settledCoinbase === 'string' &&
+      /^0x(?:[a-f0-9]{2})+$/.test(r.settledCoinbase) ? { noMatch: true } : {}),
     height: number(r.height),
     roundRef: point(r.roundRef),
     ...(r.observerIdentity ? { observer: { operator: hash(record(r.observerIdentity).operator), genesis: hash(record(r.observerIdentity).genesis) } } : {}),

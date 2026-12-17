@@ -1,3 +1,5 @@
+import { ObserverContext, useObserver } from '../data/useObserver.ts'
+import { ObserverNav } from './Transparency.tsx'
 import { WalletButton, WalletScope } from './WalletScope.tsx'
 import { canWrite } from '../wallet.ts'
 import { useState, useSyncExternalStore } from 'react'
@@ -23,6 +25,7 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
   const [lookup, setLookup] = useState(() => new URLSearchParams(globalThis.location?.search).get('view') === 'bets')
   const main = source.profile?.mainnet ?? false
   const stale = status === 'stale'
+  const observation = useObserver(data, stale || status !== 'ready')
   const hasRounds = !!(data?.lobby?.length || data?.rounds?.items.length || data?.plans?.length)
   const title = !data
     ? status === 'syncing'
@@ -63,6 +66,7 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
           </div>
         </div>
       </header>
+      <ObserverContext value={observation}>
       <main className="wrap live-player">
         <div className="chain-strip">
           {source.profile && (
@@ -100,6 +104,7 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
             <button aria-pressed={lookup} onClick={() => setLookup(true)}>
               {f.lookup}
             </button>
+            <ObserverNav />
           </div>
         )}
         {data?.lobby && lookup ? (
@@ -122,6 +127,7 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
           </section>
         )}
       </main>
+      </ObserverContext>
       </WalletScope>
     </CopyContext>
   )

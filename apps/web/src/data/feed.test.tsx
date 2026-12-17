@@ -23,6 +23,25 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
       <App source={{ ...createTestnet(), getSnapshot: () => ({ data, status: data.status }) }} />,
     )
   }
+  it('R-135: put operator history in global navigation, never on an individual race card', () => {
+    const item = {...round,observerIdentity:{operator:hash('9'),genesis:live.genesis}}
+    const view = html({...live,network:'Testnet3',lobby:[item],rounds:{...page,items:[item]}})
+    const nav = view.indexOf('class="filters live-tabs"')
+    const report = view.indexOf('href="/observer/testnet3/"')
+    expect(report).toBeGreaterThan(nav)
+    expect(report).toBeLessThan(view.indexOf('class="hero"'))
+    expect(view).not.toContain('class="observed-cost"')
+    expect(html(live)).not.toContain('/observer/testnet3/')
+  })
+  it('R-135: show a no-match explanation only for a refund with settled coinbase evidence', () => {
+    const refunded = {...round,phase:'ready',outcome:'refund',fee:'0',settlement:hash('8'),settledChoice:null}
+    const show=(extra:object)=>html({...live,lobby:[],rounds:{...page,items:[{...refunded,...extra}]}})
+    const reason=t.zh?'没有参赛矿池命中目标区块':'No participating pool matched the target block'
+    expect(show({settledCoinbase:'0x01000000' + '00'.repeat(96)})).toContain(reason)
+    expect(show({})).not.toContain(reason)
+    expect(show({settledChoice:1})).not.toContain(reason)
+  })
+
   it.each([5, 12, 16, 32])('R-94: shows every contender and camera option for %i groups', (n) => {
     const item = { ...round, groups: Array.from({length:n},(_,i)=>({
       name:'Group '+(i+1),members:[{script:'0x'+(i+32).toString(16)}],

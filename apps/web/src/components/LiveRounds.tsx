@@ -2,7 +2,7 @@ import { missedCommitments } from '../../../../deployments/testnet3-v4/assistanc
 import { Assistance } from './Assistance.tsx'
 import { isPublicRace, refundStage } from '../lib/assist.ts'
 import { Intermission } from './Intermission.tsx'
-import { Transparency } from './Transparency.tsx'
+import { RoundCosts } from './Transparency.tsx'
 import { loadTickets, ownRunners, paidFinish, type Finish } from '../lib/finish.ts'
 import { formFor } from '../lib/form.ts'
 import { useReplay } from '../lib/useReplay.ts'
@@ -325,6 +325,15 @@ function Track({ item, result, data, stale, state, now, nearby, jump, mine, view
             <span className="status"><i />{state}</span>
             <button onClick={() => show(true)}>{title} <Icon name="right" size={14} /></button>
           </div>
+          {r?.outcome === 'refund' && !missed && (
+            <div className="refund-reason">
+              {r.noMatch
+                ? (t.zh ? '没有参赛矿池命中目标区块，本场下注已全额退回。' : 'No participating pool matched the target block. All bets were refunded in full.')
+                : r.requestAt !== null
+                  ? (t.zh ? '退款等待期结束时仍未完成结算，本场下注已全额退回。' : 'The refund wait ended without settlement. All bets were refunded in full.')
+                  : f.refundNote}
+            </div>
+          )}
           {(refundPending || (missed && r?.outcome === 'refund')) && (
             <div className="refund-reason">
               {missed
@@ -514,7 +523,7 @@ function Round({
           </section>
         </div>
         <aside className="live-stack">
-          <Transparency {...{ r, data, stale }} />
+          <RoundCosts {...{ r, data, stale }} />
           <SubmittedBets
             hashes={hashes}
             roster={stale || roster?.failed ? undefined : roster?.value}
