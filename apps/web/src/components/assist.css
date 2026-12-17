@@ -104,3 +104,14 @@
     padding: 12px;
   }
 }
+
+.hero-content .refund-reason {
+  margin: 10px 0 0;
+  color: #e3e9ee;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.refund-reason span {
+  display: block;
+  color: #c2ccd3;
+}

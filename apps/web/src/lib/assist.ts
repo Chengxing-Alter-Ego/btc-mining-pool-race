@@ -79,3 +79,8 @@ export function isPublicRace(source: SourceConfig | undefined, data: Snapshot) {
     (source.manifest.deployment as { codeHash: string } | null)?.codeHash === v4.deployment.codeHash
   )
 }
+
+export function refundStage(at: number | null, wait: number, medianMs?: number) {
+  if (at === null || medianMs === undefined) return 'pending'
+  return medianMs >= (at + wait) * 1000 ? 'refundDue' : 'refundWaiting'
+}

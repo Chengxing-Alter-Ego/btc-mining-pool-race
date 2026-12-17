@@ -1,5 +1,6 @@
+import { missedCommitments } from '../../../../deployments/testnet3-v4/assistance.json'
 import { Assistance } from './Assistance.tsx'
-import { isPublicRace } from '../lib/assist.ts'
+import { isPublicRace, refundStage } from '../lib/assist.ts'
 import { Intermission } from './Intermission.tsx'
 import { Transparency } from './Transparency.tsx'
 import { loadTickets, ownRunners, paidFinish, type Finish } from '../lib/finish.ts'
@@ -101,7 +102,8 @@ function Pager({
 
 function label(r: RoundSummary, data: Snapshot, f: ReturnType<typeof useCopy>['feed'], enabled: boolean, now: number) {
   if (r.phase === 'sealed') return f.frozen
-  if (r.phase === 'refundPending') return f.pending
+  if (r.phase === 'refundPending')
+    return f[refundStage(r.requestAt, r.terms.refundWait, data.status === 'ready' ? data.ckb.medianMs : undefined)]
   if (r.phase !== 'open') return f.outcome[r.outcome]
   if (now >= r.terms.sealDeadline) return f.eligible
   if (now >= r.terms.betDeadline) return f.checking
@@ -288,7 +290,9 @@ function Track({ item, result, data, stale, state, now, nearby, jump, mine, view
   const active = state === f.active
   const [paused, pause] = useState(false)
   const form = useMemo(() => formFor(r?.groups ?? [], !r || stale ? [] : data.bitcoin.trail),[r,stale,data.bitcoin.trail])
-  const finished=!!r && r.outcome!=='waiting'
+  const refundPending = r?.phase === 'refundPending'
+  const missed = !!r?.openingRef && missedCommitments.includes(r.openingRef)
+  const finished = !!r && (r.outcome !== 'waiting' || refundPending)
   const replay = useReplay(form,paused||finished)
   const finish = finished ? (result?.winner ?? 'pasture') : undefined
   const paidLabel=result ? (t.zh ? (result.winner+1)+' 号 '+silk(result.winner,true)+' 夺冠' : '#'+(result.winner+1)+' '+silk(result.winner,false)+' wins') : undefined
@@ -321,6 +325,21 @@ function Track({ item, result, data, stale, state, now, nearby, jump, mine, view
             <span className="status"><i />{state}</span>
             <button onClick={() => show(true)}>{title} <Icon name="right" size={14} /></button>
           </div>
+          {(refundPending || (missed && r?.outcome === 'refund')) && (
+            <div className="refund-reason">
+              {missed
+                ? refundPending
+                  ? (t.zh ? 'BTC 封盘承诺未能按时确认，整局退款申请已确认。' : 'The Bitcoin commitment missed its deadline. The refund request is confirmed.')
+                  : (t.zh ? 'BTC 封盘承诺未能按时确认，本场下注已全额退回。' : 'The Bitcoin commitment missed its deadline. All bets were refunded in full.')
+                : (t.zh ? '截止时仍未完成结算，整局退款申请已确认。' : 'The settlement deadline passed. The refund request is confirmed.')}
+              {refundPending && r.requestAt !== null && state === f.refundWaiting && (
+                <span>{t.zh ? '最早可退款时间' : 'Earliest refund'} · {time(r.requestAt + r.terms.refundWait, t.zh)}</span>
+              )}
+              {refundPending && state === f.refundDue && (
+                <span>{t.zh ? '等待期已结束，退款交易尚未确认。' : 'The wait is over. The refund transaction is still unconfirmed.'}</span>
+              )}
+            </div>
+          )}
           <h1 className={result ? 'winning-name' : undefined}>{paidLabel ?? (!r ? t.starts : r.outcome !== 'waiting' ? f.pastPot : t.total)}</h1>
           {'opens' in item ? (
             <>

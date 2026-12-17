@@ -1,8 +1,8 @@
-import { refundTest } from '../../../../deployments/testnet3-v4/assistance.json'
+import { refundRecords } from '../../../../deployments/testnet3-v4/assistance.json'
 import { useEffect, useState } from 'react'
 import { useCopy } from '../copy/index.ts'
 import { type RoundSummary, type Snapshot } from '../data/feed.ts'
-import { readObserver, ratio } from '../data/observer.ts'
+import { confirmedRefunds, readObserver, ratio } from '../data/observer.ts'
 import { formatCkb } from '../lib/format.ts'
 import { time } from '../lib/names.ts'
 import './transparency.css'
@@ -93,16 +93,20 @@ export function Transparency({ r, data, stale }: { r: RoundSummary; data: Snapsh
               <dd>{report.unsealed}</dd>
             </div>
           </dl>
-          {report.periods.some(p => p.status === 'unsealed' && p.open === refundTest.open &&
-            p.ckb.some(v => v.tx === refundTest.refund) && p.ckb.some(v => v.tx === refundTest.close)) && (
-            <small>
-              <a href="https://github.com/EthanYuan/btc-mining-pool-race/issues/45" target="_blank" rel="noreferrer">
-                {t.zh ? '第 5 场 · 退款流程测试' : 'Race 5 · Refund test'}
-              </a> · <a href={'https://pudge.explorer.nervos.org/transaction/' + refundTest.refund} target="_blank" rel="noreferrer">
-                {t.zh ? '5 笔均已全额退回' : 'All 5 bets fully refunded'} ↗
+          {confirmedRefunds(report.periods, refundRecords).map(({ event, count, refund }) => (
+            <small key={refund}>
+              {t.zh
+                ? `第 ${event} 场未能完成封盘，${count} 笔下注均已全额退回。`
+                : `Race ${event} ended without sealing. All ${count} bets were refunded in full.`}{' '}
+              <a
+                href={'https://pudge.explorer.nervos.org/transaction/' + refund}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t.zh ? '查看退款记录' : 'View refund transaction'} ↗
               </a>
             </small>
-          )}
+          ))}
           <small>{c.basis}</small>
           <small>
             {c.pools} {report.pools.length} · {c.sealed} {report.sealed} · {c.pending} {report.pending}

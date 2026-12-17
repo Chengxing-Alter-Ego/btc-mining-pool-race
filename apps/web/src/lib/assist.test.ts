@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { actions, checkRound, checkFunding, type Situation } from './assist.ts'
+import { actions, refundStage, checkRound, checkFunding, type Situation } from './assist.ts'
 
 const base: Situation = {
   phase: 'open',
@@ -61,4 +61,10 @@ it('R-92 rejects a substituted round or wallet-funded changes beyond the fee', (
     [1n, 1n, 2n, true],
   ] as const)
     expect(() => checkFunding(args[0], args[1], args[2], args[3])).toThrow()
+})
+it('R-113 distinguishes waiting from executable refunds using CKB median time', () => {
+  expect(refundStage(100, 20, 119999)).toBe('refundWaiting')
+  expect(refundStage(100, 20, 120000)).toBe('refundDue')
+  expect(refundStage(null, 20, 120000)).toBe('pending')
+  expect(refundStage(100, 20)).toBe('pending')
 })

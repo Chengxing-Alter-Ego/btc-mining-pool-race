@@ -95,3 +95,20 @@ export function readObserver(value: unknown, scope: Scope) {
   }
   return r
 }
+
+type RefundRecord = { open: string; refund: string; close: string; event: number; count: number }
+
+export function confirmedRefunds(
+  periods: Pick<Period, 'status' | 'open' | 'ckb'>[],
+  receipts: RefundRecord[],
+) {
+  return receipts.filter((r) =>
+    periods.some(
+      (p) =>
+        p.status === 'unsealed' &&
+        p.open === r.open &&
+        p.ckb.some((v) => v.tx === r.refund) &&
+        p.ckb.some((v) => v.tx === r.close),
+    ),
+  )
+}

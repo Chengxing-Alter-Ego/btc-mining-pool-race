@@ -138,8 +138,12 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
   })
   it('R-96: separates the scheduled cutoff, CKB seal and confirmed refund request', () => {
     const pending = { ...round, phase: 'refundPending', sealedAt: 2300, requestAt: 11000 }
+    const due = html({ ...live, ckb: { ...at, medianMs: 18200000 }, lobby: [pending], rounds: { ...page, items: [pending] } })
+    expect(due).toContain(t.feed.refundDue)
+    expect(due).toContain('data-scene="rest"')
+    expect(due).not.toContain('data-scene="live"')
     const view = html({ ...live, lobby: [pending], rounds: { ...page, items: [pending] } })
-    for (const key of [t.feed.pending, t.sealTx, t.resultAt, t.confirmedAt, time(2300, t.zh), time(11000, t.zh)])
+    for (const key of [t.feed.refundWaiting, t.sealTx, t.resultAt, t.confirmedAt, time(2300, t.zh), time(11000, t.zh)])
       expect(view).toContain(key)
     expect(view).not.toContain(t.feed.outcome.refund)
   })
