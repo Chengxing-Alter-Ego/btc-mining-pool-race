@@ -85,7 +85,7 @@ H 没有命中候选时，退本期下注，历史奖金保留。证明无效或
 | 合约 | CKB-VM 覆盖开局、按区块归集、挤出原额返还、封盘、SPV 结算、退款等待期补交证明、整局和独立退款、续期及停池，已测 2,000 份名单。 |
 | [TypeScript SDK 和命令行](race-sdk/README.zh-CN.md) | 基于 CCC 构造交易、生成映射、离线检查映射大小和哈希、交接封盘 PSBT 并独立结算。六种结算结果逐字节对照 VM 用例，Testnet3 已验证实际期次和双证明结算。 |
 | [网络配置](docs/deployment.zh-CN.md) | Bitcoin Testnet3 和 Testnet4 共用 CKB 测试网，各自使用独立清单、只读服务配置和索引。两张测试网和主网均可离线检查。[Testnet3 v4 手册](docs/testnet3-runbook.zh-CN.md)提供已核实的代码输出与13 个池的配置。[15 场测试报告](https://github.com/EthanYuan/btc-mining-pool-race/issues/45)列出逐笔交易。 |
-| 主办方与观察者 | [SQLite 只读服务](apps/race-feed/README.zh-CN.md)、按池核对与执行、以最多四个已确认输入支付 Testnet3 承诺交易费，以及[独立漏单报告](tools/omission-report/README.zh-CN.md)。 |
+| 主办方与观察者 | [SQLite 只读服务](apps/race-feed/README.zh-CN.md)、按池核对与执行、以最多四个已确认输入支付 Testnet3 承诺交易费，以及[独立漏单报告](tools/omission-report/README.zh-CN.md)。退款申请消耗封盘记录后，主办方可从申请回执继续执行超时退款。 |
 | 公开监督 | [自行复核](tools/omission-report/README.zh-CN.md#运行-testnet3-监督与费用报告)。Testnet3 展示各下注提前量的漏单率、未封盘期数与逐场 CKB、BTC 费用。 |
 | 协助推进比赛 | Testnet3 可预览封盘、BTC 承诺、凭证结算、申请或执行整局退款。协助者通过钱包支付网络费。开局和归集由主办方负责。 |
 | 页面时间 | 开局、截止与退款时间跟随浏览器时区，并标明当地偏移量。 |

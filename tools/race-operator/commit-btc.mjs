@@ -38,6 +38,13 @@ async function run() {
     console.log(prev.txid, await x.json());
     return;
   }
+  // A confirmed refund request spends the seal. Resume from its receipt
+  // before the live seal check used for new Bitcoin commitments.
+  if (exists(pre + "missed.json")) {
+    const height = await btc.height();
+    assert.ok(height >= meta.lastCommit, "Bitcoin tip below the missed window");
+    return timeout(n, send, height);
+  }
   const seal = read(pre + "seal.json");
   const z = await r.loadBorn(client, { txHash: seal.hash, index: 0 }),
     a = r.readRound(d, z.cell);
@@ -57,8 +64,7 @@ async function run() {
     "last",
     meta.lastCommit,
   );
-  if (exists(pre + "missed.json") || bh >= meta.lastCommit)
-    return timeout(n, send, bh);
+  if (bh >= meta.lastCommit) return timeout(n, send, bh);
   if (confirm < 24) throw Error("CKB confirmations pending");
   assert.ok(Number.isSafeInteger(n) && n > 0);
   assert.equal(
