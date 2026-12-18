@@ -101,7 +101,12 @@ export function RaceWallet(props: Action & { profile: SourceConfig }) {
         {!current ? (zh ? '连接钱包' : 'Connect wallet')
           : 'lookup' in props ? (zh ? '查询我的注单' : 'Find my bets')
           : 'point' in props ? (zh ? '取回这笔下注' : 'Refund this bet')
-          : 'round' in props && valid ? (zh ? '下注 ' : 'Place bet · ') + '#' + (props.choice + 1) + ' ' + silk(props.choice,zh) + ' · ' + formatCkb(stakeAmount(amount)) : zh ? '下注' : 'Place bet'}
+          : 'round' in props && valid ? (
+            <span className="ticket-bet">
+              <span>{zh ? '下注' : 'Place bet'} #{props.choice + 1} {silk(props.choice, zh)}</span>
+              <span>{formatCkb(stakeAmount(amount))}</span>
+            </span>
+          ) : zh ? '下注' : 'Place bet'}
       </button>
       {busy && (
         <small role="status">{zh ? '正在核对链上状态，请查看钱包…' : 'Checking the chain and wallet…'}</small>

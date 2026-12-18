@@ -256,9 +256,8 @@
 }
 @media (min-width: 760px) {
   .live-player .field-bar .live-ticket {
-    grid-template-columns: minmax(230px, 1.6fr) minmax(255px, 1fr);
-    column-gap: 24px;
-    row-gap: 6px;
+    grid-template-columns: minmax(0, 640px) 198px;
+    justify-content: center;
     align-items: center;
   }
   .field-bar .live-ticket :is(label, .ticket-field, .ticket-min) {
@@ -267,7 +266,6 @@
   .field-bar .live-ticket .feed-action {
     grid-column: 2;
     grid-row: 2;
-    margin: 0;
   }
   .field-bar .live-ticket small,
   .field-bar .live-ticket code {
@@ -488,8 +486,35 @@
   color: var(--muted);
 }
 .field-bar .live-ticket .feed-action {
-  min-height: 54px;
+  width: min(100%, 180px);
+  min-height: 60px;
+  justify-self: center;
+  margin: 4px 0 0;
+  padding: 10px 14px;
+  font-size: 16px;
+  line-height: 1.28;
+  font-weight: 800;
+  border-radius: 12px;
   overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+@media (min-width: 760px) {
+  .field-bar .live-ticket .feed-action {
+    width: 100%;
+    min-height: 66px;
+    margin: 0;
+  }
+}
+.ticket-bet {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.ticket-bet span:last-child {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .round-tickets .ticket-rows {
   max-height: min(54dvh, 460px);
