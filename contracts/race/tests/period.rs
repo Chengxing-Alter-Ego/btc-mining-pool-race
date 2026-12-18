@@ -3,7 +3,7 @@ use bitcoin::{
     consensus::{deserialize, serialize},
     ScriptBuf,
 };
-use btc_ckb_commit::{digest, output_script, CellReference, Purpose};
+use btc_ckb_commit::{digest, output_script, CellReference, CellSuffix};
 use ckb_bitcoin_spv_prover::{BlockProofGenerator, DummyService};
 use ckb_bitcoin_spv_verifier::types::{
     core as spv, packed as proof,
@@ -57,7 +57,7 @@ fn evidence(reference: CellReference, map: Vec<u8>, fault: &str) -> (Bytes, Vec<
         .unwrap(),
     )
     .unwrap();
-    let mut script = output_script(&digest(&reference, Purpose::Seal));
+    let mut script = output_script(&digest(&reference, CellSuffix::Empty));
     if fault == "binding" {
         script[8] ^= 1
     }

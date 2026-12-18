@@ -78,12 +78,17 @@ Anyone can complete an eligible current-period settlement or refund. Only the or
 
 The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): data structures, the rules for each transaction, what each rule stops, and the test cases. It is in Chinese for now; an English version will follow once the rules settle.
 
+## Using BTCC
+
+Race uses compact BTCC layout `0x01`. `cellCommitment({ outPoint, blockHash })` binds the original sealed Cell and its creation block. One exact match is sufficient, so several rounds may share a transaction. The contract separately checks the deadline and target block.
+
 ## Progress
 
 | Milestone | Status |
 | --- | --- |
 | Race v4 in CKB-VM | Opening, admission by block, displacement, sealing, SPV settlement, pending rescue, full and individual refunds, rollover and closure. Tests cover 2,000 entries. |
 | [TypeScript SDK and CLI](race-sdk/README.md) | CCC transaction builders, map generation, offline map size and hash checks, PSBT handoff and independent settlement. Six settlement cases are compared with real VM inputs and outputs. Testnet3 rounds include live dual-proof settlements. |
+| BTCC | The SDK and contract use the compact Cell reference. Race accepts a matching marker and checks the seal separately. |
 | [Network configuration](docs/deployment.md) | Bitcoin Testnet3 and Testnet4 share CKB testnet. Each has its own manifest, feed profile and index. All three profiles, including mainnet, support offline checks. The [Testnet3 v4 runbook](docs/testnet3-runbook.md) includes a verified code cell and 13-pool profile. See [transactions for 15 completed periods](https://github.com/EthanYuan/btc-mining-pool-race/issues/45). |
 | Operator and observers | [SQLite feed](apps/race-feed/README.md), policy-driven pool checks, Testnet3 commitments using up to four confirmed inputs and an [independent omission report](tools/omission-report/README.md). The operator resumes a timed-out refund from the request receipt even after it has spent the seal. |
 | Public observer | [Reproduce the report](tools/omission-report/README.md#run-the-testnet3-observer-and-fee-report). The Testnet3 navigation links to the independent report. Expand the historical omission rate for counts and timing. Each race shows its own network fees and explains refunds for unmatched blocks. |
@@ -135,7 +140,7 @@ deployments/         Deployment info: networks, contract addresses, SPV instance
 
 ## Dependencies
 
-The [setup script](scripts/dependencies.sh) pins the [Rust verification crates and vectors](https://github.com/Chengxing-Alter-Ego/ckb-bitcoin-spv/tree/fd8ba4257020306c6bae466b0748bd1e42325de0/verification) and [CCC Bitcoin package](https://github.com/Chengxing-Alter-Ego/ccc/tree/28fac9297c862645996d7db9d7d90fe388b0c49a/packages/bitcoin). It compares the BTCC fixtures before building. Both revisions are on contribution forks.
+The [setup script](scripts/dependencies.sh) pins the [Rust verification crates and vectors](https://github.com/Chengxing-Alter-Ego/ckb-bitcoin-spv/tree/c1f8f3185f5842dc5566f1bb5cb054ff74c17ad0/verification) and [CCC Bitcoin package](https://github.com/Chengxing-Alter-Ego/ccc/tree/8e1cf6204a2ceac4396adadbf97dad34a8e6eff1/packages/bitcoin). It compares the BTCC fixtures before building.
 
 ## License
 

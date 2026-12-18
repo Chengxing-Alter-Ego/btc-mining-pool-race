@@ -6,7 +6,7 @@
 
 **一个奖池同时只有一枚状态 Cell。** 同一部署的主办方后台自动经营多个 Pool。各池可以并行，同一池从第 1 期开始串行。Pool 的 type args 固定。Round 是它在某一期的状态，Bet 单独保存玩家签名确认的期号、选项和收款条件。每笔交易只能处理一个池。只有主办方可归集。收注结束后默认留 30 分钟核对名单，到期未入池的 Bet 可全额退回。第三方独立发布漏单率，报告不改变分奖、退款或下一期开局的权限。
 
-A1 至 A7 分别指环境与判定、建局与下注、封盘、结算、退出、链下工具和成本。SPV 验证规则和承诺格式引用[共用设计](https://github.com/EthanYuan/btc-ckb-kit/blob/main/docs/design.zh-CN.md)第 4、5 节，下文不再重复。示例中，A 押甲 300、B 押甲 600、C 押乙 900，D 押甲 300 但过了收注截止才上链。金额单位为测试 CKB，抽成按 2% 计。
+A1 至 A7 分别指环境与判定、建局与下注、封盘、结算、退出、链下工具和成本。SPV 验证和封盘承诺分别使用 [SPV 验证库和 BTCC 规范](https://github.com/Chengxing-Alter-Ego/ckb-bitcoin-spv/tree/c1f8f3185f5842dc5566f1bb5cb054ff74c17ad0/verification)。示例中，A 押甲 300、B 押甲 600、C 押乙 900，D 押甲 300 但过了收注截止才上链。金额单位为测试 CKB，抽成按 2% 计。
 
 实现建局、下注、封盘或退款看第 4 节，分奖看第 5 节，页面状态看 6.3 节。第 7 节给出对应的验收用例。采用只读 Bitcoin 的封盘方式时，另看第 11 节及 11.6 节的用例。正文把待实测的参数标为「待定」，探针编号见共用设计第 7 节。第 4.8 节规定报告口径，第 4.11 节简述其他控制方式。
 
@@ -335,7 +335,9 @@ outputs      Round[Sealed]
 ```txt
 inputs    任意
 outputs   OP_RETURN OP_PUSHBYTES_36 "BTCC" ‖ commit      + 找零
-commit  = ckbhash("ckb-btc/commit/v0" ‖ 0x01 ‖ Round[Sealed] 的 outpoint ‖ 其生成区块哈希)
+context = 0x01    // BTCC 的 Cell 引用格式
+payload = Round[Sealed] 的 outpoint ‖ 其生成区块哈希
+commit  = ckbhash("ckb-btc/commit/v0" ‖ context ‖ payload)
 ```
 
 封盘 Cell 达到 24 个 CKB 确认后，由运营方的后台或任何人发送，须在高度 `≤ H − lead_blocks` 入块。交易不要求特定输入，运营方失联时任何人都可以代发，多发几笔也无妨，结算时提交其中任意一笔满足高度条件的即可。结算要带上这笔交易去掉 witness 后的全部字节和它的证明，几笔有效的承诺并存时，结算人选能让整笔结算交易放得下的一笔。38 字节的 `OP_RETURN` 输出符合标准交易规则，可用支持 PSBT 的钱包或 Bitcoin Core 构造。

@@ -78,12 +78,17 @@ H 没有命中候选时，退本期下注，历史奖金保留。证明无效或
 
 详细设计见 [docs/design.zh-CN.md](docs/design.zh-CN.md)：数据结构、逐笔交易的规则、各条规则挡住什么，以及用例表。目前只有中文稿，英文版等规则稳定以后再出。
 
+## 如何使用 BTCC
+
+Race 在封盘时使用 BTCC 的 `0x01` 格式。`cellCommitment({ outPoint, blockHash })` 绑定原封盘 Cell 和生成区块。结算只要求存在一个匹配输出，同一笔交易可以包含其他局的承诺。合约另验封盘截止高度和目标块。
+
 ## 进度
 
 | 里程碑 | 状态 |
 | --- | --- |
 | 合约 | CKB-VM 覆盖开局、按区块归集、挤出原额返还、封盘、SPV 结算、退款等待期补交证明、整局和独立退款、续期及停池，已测 2,000 份名单。 |
 | [TypeScript SDK 和命令行](race-sdk/README.zh-CN.md) | 基于 CCC 构造交易、生成映射、离线检查映射大小和哈希、交接封盘 PSBT 并独立结算。六种结算结果逐字节对照 VM 用例，Testnet3 已验证实际期次和双证明结算。 |
+| BTCC | SDK 和合约使用短格式的 Cell 引用。Race 查找匹配的承诺，并单独验证封盘条件。 |
 | [网络配置](docs/deployment.zh-CN.md) | Bitcoin Testnet3 和 Testnet4 共用 CKB 测试网，各自使用独立清单、只读服务配置和索引。两张测试网和主网均可离线检查。[Testnet3 v4 手册](docs/testnet3-runbook.zh-CN.md)提供已核实的代码输出与13 个池的配置。[15 场测试报告](https://github.com/EthanYuan/btc-mining-pool-race/issues/45)列出逐笔交易。 |
 | 主办方与观察者 | [SQLite 只读服务](apps/race-feed/README.zh-CN.md)、按池核对与执行、以最多四个已确认输入支付 Testnet3 承诺交易费，以及[独立漏单报告](tools/omission-report/README.zh-CN.md)。退款申请消耗封盘记录后，主办方可从申请回执继续执行超时退款。 |
 | 公开监督 | [自行复核](tools/omission-report/README.zh-CN.md#运行-testnet3-监督与费用报告)。Testnet3 顶部导航直达独立监督报告。展开历史漏单率可查看统计笔数与时间口径。单场展示本场网络费用，目标区块未命中时在首屏说明退款原因。 |
@@ -135,7 +140,7 @@ deployments/         部署信息：网络、合约地址、SPV 实例
 
 ## 依赖
 
-[准备脚本](scripts/dependencies.sh)固定了贡献 fork 中的 [Rust 验证库和向量](https://github.com/Chengxing-Alter-Ego/ckb-bitcoin-spv/tree/fd8ba4257020306c6bae466b0748bd1e42325de0/verification)及 [CCC Bitcoin 包](https://github.com/Chengxing-Alter-Ego/ccc/tree/28fac9297c862645996d7db9d7d90fe388b0c49a/packages/bitcoin)，构建前逐字节比对两份 BTCC 测试向量。
+[准备脚本](scripts/dependencies.sh)固定了[Rust 验证库和向量](https://github.com/Chengxing-Alter-Ego/ckb-bitcoin-spv/tree/c1f8f3185f5842dc5566f1bb5cb054ff74c17ad0/verification)及 [CCC Bitcoin 包](https://github.com/Chengxing-Alter-Ego/ccc/tree/8e1cf6204a2ceac4396adadbf97dad34a8e6eff1/packages/bitcoin)，构建前逐字节比对两份 BTCC 测试向量。
 
 ## 许可证
 

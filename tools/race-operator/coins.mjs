@@ -4,6 +4,7 @@ import {
   parseBitcoin,
   assertSignedPsbt,
   checkCommitment,
+  cellCommitment,
 } from "@ckb-ccc/bitcoin";
 import { Transaction } from "@scure/btc-signer";
 import { pickValues, commitFee } from "./policy.mjs";
@@ -91,7 +92,7 @@ export function signCommitment(unsigned, pick, script, ref, key) {
   assert.equal(verified.outputs[0].script, script);
   assert.equal(verified.outputs[1].amount, 0n);
   assert.ok(verified.outputs[1].script.startsWith("0x6a2442544343"));
-  checkCommitment(verified, ref);
+  checkCommitment(verified, cellCommitment(ref));
   assert.ok(tx.vsize <= pick.fee, "fee below one sat/vB");
   return {
     id: tx.id,

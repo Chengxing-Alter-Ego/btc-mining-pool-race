@@ -4,7 +4,12 @@ import { randomBytes } from "node:crypto";
 import * as btc from "@scure/btc-signer";
 import { pubECDSA } from "@scure/btc-signer/utils.js";
 import { ccc } from "@ckb-ccc/core";
-import { buildPsbt, parseBitcoin, checkPayer } from "@ckb-ccc/bitcoin";
+import {
+  cellCommitment,
+  buildPsbt,
+  parseBitcoin,
+  checkPayer,
+} from "@ckb-ccc/bitcoin";
 import { slotCount } from "./policy.mjs";
 import { available, plan, resolveInputs, signCommitment } from "./coins.mjs";
 
@@ -98,7 +103,7 @@ test("R-92 | validate every parent and sign all selected P2WPKH inputs offline",
     const pick = plan(coins, policy);
     const funding = await resolveInputs(pick, own, async () => raw);
     const unsigned = buildPsbt(
-      ref,
+      cellCommitment(ref),
       undefined,
       funding.inputs,
       funding.outputs,

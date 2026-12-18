@@ -1,7 +1,13 @@
 import { ccc, mol } from "@ckb-ccc/core";
 import {
   buildPsbt,
-  checkCommitment,
+  cellCommitment,
+  commitmentScript as makeScript,
+  checkCommitment as checkDigest,
+  scanCommitments as scanDigests,
+  type BitcoinBlocks,
+  type Reference,
+  type Parsed,
   parseBitcoin,
   fetchProofGroup,
   type Funding,
@@ -10,11 +16,20 @@ import {
 } from "@ckb-ccc/bitcoin";
 export {
   readCoinbase,
-  commitmentScript, checkCommitment, parseBitcoin, decodeClient,
-  scanCommitments,
+  parseBitcoin, decodeClient,
   proofRpc,
   assertSignedPsbt,
 } from "@ckb-ccc/bitcoin";
+// A seal commits to the original Cell reference. Other seals may share its transaction.
+export function commitmentScript(ref: Reference) {
+  return makeScript(cellCommitment(ref));
+}
+export function checkCommitment(tx: Parsed, ref: Reference) {
+  checkDigest(tx, cellCommitment(ref));
+}
+export function scanCommitments(source: BitcoinBlocks, first:number, last:number, ref: Reference) {
+  return scanDigests(source, first, last, cellCommitment(ref));
+}
 export const ABS = 1n << 62n,
   REL = 3n << 62n,
   MASK = (1n << 56n) - 1n;
@@ -523,7 +538,7 @@ export function sealPsbt(
     "seal outside broadcast window",
   );
   return buildPsbt(
-    { outPoint: s.cell.outPoint, blockHash: s.blockHash },
+    cellCommitment({ outPoint: s.cell.outPoint, blockHash: s.blockHash }),
     undefined,
     inputs,
     outputs,
