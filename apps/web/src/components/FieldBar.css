@@ -71,20 +71,45 @@
   color: var(--muted);
   font-size: 12px;
 }
-.open-field {
-  height: 32px;
-  border-radius: 9px;
-  font-size: 14px;
-  font-weight: 750;
-  padding: 0 14px;
+.field-sort {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.field-sort b {
+  padding-inline: 5px;
+  white-space: nowrap;
+  margin-right: auto;
+}
+.field-sort button {
+  min-height: 36px;
+  white-space: nowrap;
+  padding: 0 10px;
+  color: var(--muted);
+  border-radius: 8px;
+  font-weight: 650;
+}
+.field-sort button[aria-pressed='true'] {
   color: var(--accent);
   background: var(--wash);
 }
-.open-field span {
-  margin-left: 6px;
+.field-sort .field-context {
+  flex: 1;
+  padding: 0 12px 0 2px;
 }
-.open-field:hover {
-  filter: brightness(1.1);
+@media (min-width: 841px) {
+  .field-sort b {
+    width: 132px;
+    text-align: center;
+  }
+  .field-sort button {
+    padding-inline: 14px;
+    font-size: 13px;
+  }
 }
 .form-runner {
   flex: 1 0 var(--card-width, 172px);
@@ -94,24 +119,20 @@
   border-radius: 10px;
 }
 .form-runner b,
-.field-choice b,
-.runner-options b {
+.field-choice b {
   color: var(--silk);
 }
 .form-runner b {
   font-size: 14px;
 }
-.form-runner strong,
-.runner-options strong {
+.form-runner strong {
   color: var(--text);
 }
 .form-runner[data-focus='true'] {
   box-shadow: inset 0 -2px var(--silk);
 }
 .form-runner:hover,
-.form-runner[aria-pressed='true'],
-.runner-options button:hover,
-.runner-options button[aria-pressed='true'] {
+.form-runner[aria-pressed='true'] {
   background: color-mix(in srgb, var(--silk) 9%, transparent);
 }
 .field-choice {
@@ -141,42 +162,6 @@
 .field-choice button {
   flex: none;
   color: var(--accent);
-}
-.runner-options {
-  max-height: min(42dvh, 340px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-padding-top: 36px;
-}
-.runner-options button,
-.option-head {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 140px 116px;
-  align-items: center;
-  text-align: right;
-  padding: 7px 16px;
-  font-size: 13px;
-  border-top: 1px solid var(--line);
-}
-.runner-options button {
-  min-height: 46px;
-}
-.runner-options :is(button, .option-head) > span:first-child {
-  text-align: left;
-}
-.runner-options small {
-  display: block;
-  color: var(--muted);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-.option-head {
-  position: sticky;
-  top: 0;
-  background: var(--base, #0d1014);
-  color: var(--muted);
-  font-size: 12px;
 }
 .field-bar .live-ticket {
   margin: 0;
@@ -303,7 +288,7 @@
     scroll-snap-align: start;
   }
 }
-:root[data-theme='light'] .field-bar :is(.form-runner, .field-choice, .runner-options button) b {
+:root[data-theme='light'] .field-bar :is(.form-runner, .field-choice) b {
   color: color-mix(in srgb, var(--silk) 46%, #111);
 }
 /* Keep the field visible without shrinking the track or its camera controls. */
@@ -426,29 +411,6 @@
   .field-summary {
     grid-template-columns: minmax(0, 1fr);
     --columns: minmax(0, 1.42fr) minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .field-sort {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid var(--line);
-    font-size: 12px;
-  }
-  .field-sort b {
-    padding-left: 5px;
-    margin-right: auto;
-  }
-  .field-sort button {
-    min-height: 36px;
-    padding: 0 10px;
-    color: var(--muted);
-    border-radius: 8px;
-    font-weight: 650;
-  }
-  .field-sort button[aria-pressed='true'] {
-    color: var(--accent);
-    background: var(--wash);
   }
   .field-labels {
     white-space: nowrap;

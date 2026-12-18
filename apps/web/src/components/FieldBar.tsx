@@ -23,7 +23,6 @@ const phoneQuery = '(max-width: 840px)'
 export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) {
   const { zh } = useCopy()
   const id = useId()
-  const [expanded, expand] = useState(false)
   const [mobile, setMobile] = useState(() => globalThis.matchMedia?.(phoneQuery).matches ?? false)
   const [byStake, setByStake] = useState(r.groups.length > 6)
   const [pages, setPages] = useState({ back: false, next: false })
@@ -32,15 +31,10 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
   const strip = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLElement>(null)
   const action = zh ? '点选赛马下注' : 'Pick to bet'
-  const all = zh ? '全部 ' + r.groups.length + ' 匹' : 'All ' + r.groups.length
-  const close = zh ? '收起' : 'Close'
   useEffect(() => {
     const media = globalThis.matchMedia?.(phoneQuery)
     if (!media) return
-    const update = () => {
-      setMobile(media.matches)
-      if (media.matches) expand(false)
-    }
+    const update = () => setMobile(media.matches)
     media.addEventListener('change', update)
     return () => media.removeEventListener('change', update)
   }, [])
@@ -87,8 +81,7 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
   useEffect(() => {
     const bar = panel.current
     if (!bar) return
-    if (expanded) bar.scrollIntoView?.({ block: 'nearest' })
-    else if (choice !== undefined) {
+    if (choice !== undefined) {
       // Keep the follow shot in view on phones. The wallet action can sit below the fold.
       const track = bar.previousElementSibling
       const input = bar.querySelector('.ticket-field')
@@ -99,18 +92,22 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
           window.scrollBy?.({ top: Math.max(top, bottom - window.innerHeight + 8) })
       } else bar.scrollIntoView?.({ block: 'nearest' })
     }
-  }, [expanded, choice])
+  }, [choice])
   const n = form.blocks.length
   const hits = zh ? (n ? '近 ' + n + ' 块命中率' : '近期命中率') : n ? 'Hits · last ' + n : 'Hits · recent'
   const share = zh ? '本场下注占比' : 'Stake share'
   const windowLabel = zh
     ? n ? '最新 ' + n + ' 个 BTC 区块，单块奖励占比达到 90% 算命中' : '暂无近期 BTC 区块数据'
     : n ? 'Latest ' + n + ' BTC blocks · A hit requires at least 90% of the block reward' : 'Recent BTC blocks unavailable'
+  const context = (
+    <div className="field-context">
+      {windowLabel} · {zh ? '下注占比按本场入围金额计算' : 'Share is based on admitted stakes this round'}
+    </div>
+  )
   const focus = typeof view === 'number' ? view : view === 'auto' ? mine[0] : undefined
   const visible = focus ?? choice
   const order = r.groups.map((_, i) => i)
-  const ranked = mobile ? byStake : order.length > 6
-  if (ranked)
+  if (byStake)
     order.sort((a, b) => (r.stakes[b] === r.stakes[a] ? a - b : r.stakes[b] > r.stakes[a] ? 1 : -1))
   const position = visible === undefined ? -1 : order.indexOf(visible)
   useEffect(() => {
@@ -121,23 +118,23 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
       list.querySelector<HTMLElement>('[aria-pressed=true]')
     list.scrollLeft = target ? target.offsetLeft - (list.clientWidth - target.offsetWidth) / 2 : 0
     list.scrollTop = target ? target.offsetTop - (list.clientHeight - target.offsetHeight) / 2 : 0
-  }, [visible, position, ranked, mobile, paged])
+  }, [visible, position, byStake, mobile, paged])
   const name = (i: number) => '#' + (i + 1) + ' ' + silk(i, zh)
   const rate = (i: number) => (n ? formatShare(BigInt(form.counts[i]), BigInt(n)) : '–')
   const ratio = (i: number) => formatShare(r.stakes[i], r.fresh)
   function choose(i: number) {
     if (busy) return
-    const next = choice === i && !expanded ? undefined : i
+    const next = choice === i ? undefined : i
     pick(next)
     follow(next ?? 'auto')
-    expand(false)
   }
   return (
     <section ref={panel} className="field-bar" aria-label={zh ? '赛马对比' : 'Compare horses'}>
       <div className="field-summary" data-small={order.length <= 4} data-picking={choice === undefined}>
-        {mobile && order.length > 4 && (
+        {order.length > 4 && (
           <div className="field-sort" role="group" aria-label={zh ? '赛马排序' : 'Sort horses'}>
             <b>{zh ? '共 ' + order.length + ' 匹' : order.length + ' horses'}</b>
+            {!mobile && context}
             <button type="button" aria-pressed={byStake} onClick={() => setByStake(true)}>
               {zh ? '按下注占比' : 'By stake share'}
             </button>
@@ -147,19 +144,7 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
           </div>
         )}
         <div className="field-labels">
-          {!mobile && order.length > 4 ? (
-            <button
-              type="button"
-              className="open-field"
-              disabled={busy}
-              aria-expanded={expanded}
-              aria-controls={id}
-              onClick={() => expand(!expanded)}
-            >
-              {expanded ? close : all}
-              <span aria-hidden="true">{expanded ? '⌃' : '›'}</span>
-            </button>
-          ) : <b>{profile ? action : zh ? '赛马对比' : 'Compare'}</b>}
+          <b>{profile ? action : zh ? '赛马对比' : 'Compare'}</b>
           <span>{hits}</span>
           <span>{share}</span>
         </div>
@@ -184,7 +169,7 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
                 aria-pressed={choice === i}
                 title={r.groups[i].name || name(i)}
                 disabled={busy}
-                aria-label={[name(i), profile ? action : '', hits + ' ' + rate(i), share + ' ' + ratio(i)].filter(Boolean).join(', ')}
+                aria-label={[name(i), r.groups[i].name, profile ? action : '', hits + ' ' + rate(i), share + ' ' + ratio(i)].filter(Boolean).join(', ')}
                 onClick={() => choose(i)}
               >
                 <b>
@@ -213,41 +198,8 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
           )}
         </div>
       </div>
-      <div className="field-context">
-        {windowLabel} · {zh ? '下注占比按本场入围金额计算' : 'Share is based on admitted stakes this round'}
-      </div>
-      <div id={id} hidden={!expanded}>
-        {expanded && (
-          <>
-            <div className="runner-options">
-              <div className="option-head">
-                <span>{zh ? '赛马 / 矿池' : 'Horse / pool'}</span>
-                <span>{hits}</span>
-                <span>{share}</span>
-              </div>
-              {r.groups.map((g, i) => (
-                <button
-                  type="button"
-                  key={i}
-                  aria-pressed={choice === i}
-                  disabled={busy}
-                  style={kit(i)}
-                  onClick={() => choose(i)}
-                >
-                  <span>
-                    <b>{name(i)}</b>
-                    {mine.includes(i) && (zh ? ' · 我的' : ' · Mine')}
-                    <small>{g.name}</small>
-                  </span>
-                  <span>{rate(i)}</span>
-                  <strong>{ratio(i)}</strong>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-      {!expanded && choice !== undefined && (
+      {(mobile || order.length <= 4) && context}
+      {choice !== undefined && (
         <div className="field-choice" style={kit(choice)}>
           <details>
             <summary>
@@ -264,7 +216,7 @@ export function FieldBar({ r, form, view, mine, profile, follow, sent }: Props) 
         </div>
       )}
       {profile && choice !== undefined && (
-        <div hidden={expanded} style={kit(choice)}>
+        <div style={kit(choice)}>
           <RaceWallet
             key={choice}
             profile={profile}

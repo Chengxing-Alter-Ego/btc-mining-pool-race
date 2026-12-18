@@ -52,7 +52,7 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     expect(view).toContain('value="horse-'+(n-1)+'"')
     expect(view).toContain('Group '+n)
     expect(view).not.toContain('class="pick-list"')
-    expect(view).toContain('aria-expanded="false" aria-controls=')
+    expect(view).toContain('class="field-sort"')
     expect(view).not.toContain('class="field-shares"')
     const headings = view.split('class="field-labels"')[1].split('class="field-scroll"')[0]
     expect(headings).toContain(t.zh ? '命中率' : 'Hits')
@@ -66,24 +66,23 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     expect(view).not.toContain("1 / 2</b>")
     expect(view).not.toContain('Horse 5')
   })
-  it('R-94: a full field uses one sortable list on phones and keeps the complete desktop picker', () => {
+  it('R-94: a full field uses one sortable list on both desktop and phones', () => {
     const groups = Array.from({length:32}, (_,i) => ({
       name: 'Group '+(i+1), members: [{script:'0x'+(i+32).toString(16)}],
     }))
     const item = {...round, groups, stakes: [...Array<string>(31).fill('0'), round.fresh]}
     const input = {...live, lobby:[item], rounds:{...page,items:[item]}}
-    const desktop = html(input)
-    expect(desktop).toContain('class="open-field"')
-    expect(desktop).not.toContain('class="field-sort"')
-    vi.stubGlobal('matchMedia', () => ({matches:true}))
-    const phone = html(input)
-    expect(phone).not.toContain('class="open-field"')
-    expect(phone).toContain('class="field-sort"')
-    expect(phone).toContain(t.zh ? '按马号' : 'By number')
-    expect(phone).toContain(t.zh ? '按下注占比' : 'By stake share')
-    expect(phone.match(/class="form-runner"/g)).toHaveLength(32)
-    expect(phone.split('class="form-runner"')[1]).toContain('Group 32')
-    expect(phone).not.toContain('class="runner-options"')
+    for (const mobile of [false, true]) {
+      vi.stubGlobal('matchMedia', () => ({matches:mobile}))
+      const view = html(input)
+      expect(view).not.toContain('class="open-field"')
+      expect(view.match(/class="field-sort"/g)).toHaveLength(1)
+      expect(view).toContain(t.zh ? '按马号' : 'By number')
+      expect(view).toContain(t.zh ? '按下注占比' : 'By stake share')
+      expect(view.match(/class="form-runner"/g)).toHaveLength(32)
+      expect(view.split('class="form-runner"')[1]).toContain('Group 32')
+      expect(view).not.toContain('class="runner-options"')
+    }
     expect(html(live)).not.toContain('class="field-sort"')
   })
   it('R-94: one ticket board, plain opening status and a distinct CKB testnet label', () => {
