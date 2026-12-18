@@ -66,6 +66,26 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     expect(view).not.toContain("1 / 2</b>")
     expect(view).not.toContain('Horse 5')
   })
+  it('R-94: a full field uses one sortable list on phones and keeps the complete desktop picker', () => {
+    const groups = Array.from({length:32}, (_,i) => ({
+      name: 'Group '+(i+1), members: [{script:'0x'+(i+32).toString(16)}],
+    }))
+    const item = {...round, groups, stakes: [...Array<string>(31).fill('0'), round.fresh]}
+    const input = {...live, lobby:[item], rounds:{...page,items:[item]}}
+    const desktop = html(input)
+    expect(desktop).toContain('class="open-field"')
+    expect(desktop).not.toContain('class="field-sort"')
+    vi.stubGlobal('matchMedia', () => ({matches:true}))
+    const phone = html(input)
+    expect(phone).not.toContain('class="open-field"')
+    expect(phone).toContain('class="field-sort"')
+    expect(phone).toContain(t.zh ? '按马号' : 'By number')
+    expect(phone).toContain(t.zh ? '按下注占比' : 'By stake share')
+    expect(phone.match(/class="form-runner"/g)).toHaveLength(32)
+    expect(phone.split('class="form-runner"')[1]).toContain('Group 32')
+    expect(phone).not.toContain('class="runner-options"')
+    expect(html(live)).not.toContain('class="field-sort"')
+  })
   it('R-94: one ticket board, plain opening status and a distinct CKB testnet label', () => {
     const view = html({ ...live, network:'Testnet3' })
     expect(view).toContain('CKB Testnet')

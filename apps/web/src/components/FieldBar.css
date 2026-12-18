@@ -13,12 +13,38 @@
   gap: 6px;
   padding: 8px;
 }
+.field-lane {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+}
+.field-step {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 48px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--wash);
+  color: var(--accent);
+}
+.field-step:is(:hover, :focus-visible):enabled {
+  border-color: currentColor;
+}
+.field-step:disabled {
+  color: var(--muted);
+  opacity: .38;
+  cursor: default;
+}
 .field-scroll {
+  flex: 1;
+  min-width: 0;
   position: relative;
   display: flex;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
-  scroll-snap-type: x proximity;
+  scroll-snap-type: x mandatory;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
@@ -61,7 +87,7 @@
   filter: brightness(1.1);
 }
 .form-runner {
-  flex: 1 0 172px;
+  flex: 1 0 var(--card-width, 172px);
   padding: 0 6px 6px;
   scroll-snap-align: start;
   border: 1px solid var(--line);
@@ -126,7 +152,7 @@
 .option-head {
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px 88px;
+  grid-template-columns: minmax(0, 1fr) 140px 116px;
   align-items: center;
   text-align: right;
   padding: 7px 16px;
@@ -203,10 +229,6 @@
   padding: 6px 0;
 }
 @media (max-width: 640px) {
-  .open-field {
-    padding: 0 8px;
-    font-size: 13px;
-  }
   .form-runner {
     flex-basis: 160px;
     padding: 0 3px;
@@ -218,11 +240,6 @@
   .field-choice {
     padding: 8px 10px;
     font-size: 12px;
-  }
-  .runner-options button,
-  .option-head {
-    padding-inline: 10px;
-    grid-template-columns: minmax(0, 1fr) 88px 70px;
   }
   .live-player .race-book {
     padding: 5px 10px;
@@ -278,7 +295,7 @@
     display: flex;
     overflow-x: auto;
     overscroll-behavior-inline: contain;
-    scroll-snap-type: x proximity;
+    scroll-snap-type: x mandatory;
     padding-block: 3px;
   }
   .live-player .schedule .strip.schedule-grid .room {
@@ -409,6 +426,32 @@
   .field-summary {
     grid-template-columns: minmax(0, 1fr);
     --columns: minmax(0, 1.42fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .field-sort {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+  }
+  .field-sort b {
+    padding-left: 5px;
+    margin-right: auto;
+  }
+  .field-sort button {
+    min-height: 36px;
+    padding: 0 10px;
+    color: var(--muted);
+    border-radius: 8px;
+    font-weight: 650;
+  }
+  .field-sort button[aria-pressed='true'] {
+    color: var(--accent);
+    background: var(--wash);
+  }
+  .field-labels {
+    white-space: nowrap;
   }
   .field-labels,
   .field-bar .form-runner {
