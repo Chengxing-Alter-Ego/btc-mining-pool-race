@@ -1,5 +1,16 @@
 import { createHash } from "node:crypto";
-import { assert, r, b, ccc, btc, api, client, sleep, read } from "./core.mjs";
+import {
+  assert,
+  r,
+  b,
+  ccc,
+  btc,
+  api,
+  bitcoin,
+  client,
+  sleep,
+  read,
+} from "./core.mjs";
 import { scan, verifyBlock } from "./recovery.mjs";
 
 // The verified opening probe predates the seal. Starting here can include
@@ -35,20 +46,8 @@ async function lowerBound(probe, seal, instance) {
 }
 const digest = (bytes) => createHash("sha256").update(bytes).digest();
 async function request(path) {
-  const origin = read("policy.json").recoveryBlockApi ?? api;
-  const url = new URL(origin);
-  assert.ok(
-    url.protocol === "https:" &&
-      !url.username &&
-      !url.password &&
-      !url.search &&
-      !url.hash,
-  );
-  const res = await fetch(origin.replace(/\/+$/, "") + path, {
-    signal: AbortSignal.timeout(22000),
-    redirect: "error",
-    cache: "no-store",
-  });
+  const prefer = read("policy.json").recoveryBlockApi;
+  const res = await bitcoin.fetch(api + path, {}, prefer);
   if (!res.ok) {
     console.warn("Bitcoin API", res.status);
     throw Error("Bitcoin API unavailable");

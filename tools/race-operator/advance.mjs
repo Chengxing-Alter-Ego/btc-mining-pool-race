@@ -3,6 +3,7 @@ import {
   b,
   ccc,
   api,
+  bitcoin,
   btc,
   client,
   lock,
@@ -30,19 +31,14 @@ const has = (k) => exists(file(k)),
 const maySend = () =>
   assert.ok(!exists("PAUSE") && !exists("STOP-WORKER") && !has("result"));
 async function query(path) {
-  return fetch(api + path, {
+  return bitcoin.fetch(api + path, {
     redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(18000),
   });
 }
 async function absent(row) {
-  const res = await query("/tx/" + row.txid);
-  if (res.status !== 404) {
-    await res.body?.cancel();
-    return false;
-  }
-  return releaseAllowed(row, res.status, await sats());
+  return releaseAllowed(row, await bitcoin.absent(row), await sats());
 }
 function retire(row) {
   maySend();
@@ -67,15 +63,7 @@ async function retry(row, ref, last) {
   assert.ok((await btc.height()) < last);
   maySend();
   put("commit", { ...row, submittedAt: now() });
-  const res = await fetch(api + "/tx", {
-    method: "POST",
-    body: row.signedHex,
-    headers: { "content-type": "text/plain" },
-    redirect: "error",
-    signal: AbortSignal.timeout(30000),
-  });
-  console.log("rebroadcast", tx.txid, res.status);
-  assert.ok(res.ok && (await res.text()).trim() === tx.txid);
+  await bitcoin.broadcast(row.signedHex, tx.txid);
   put("commit", { ...row, status: "broadcast", submittedAt: now() });
 }
 async function run() {
@@ -153,6 +141,7 @@ async function run() {
     console.log("scan", result.first, end, result.next, result.complete);
     if (!result.complete) return;
     await checkSeal({ ...seal, blockHash: born.blockHash }, !pending);
+    if (!result.match) await bitcoin.agree(end, result.anchor);
     if (result.match) {
       if (
         row &&

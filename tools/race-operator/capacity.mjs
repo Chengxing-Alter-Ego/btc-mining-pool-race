@@ -1,7 +1,7 @@
 import { stillReserved } from "./recovery.mjs";
 import { available } from "./coins.mjs";
 import { config, select, slotCount } from "./policy.mjs";
-import { read, exists, fs, sats, assert, now, api } from "./core.mjs";
+import { read, exists, fs, sats, assert, now, bitcoin } from "./core.mjs";
 export const policy = config(read("policy.json"));
 export const start = policy.firstJob;
 export const jobs = () =>
@@ -20,21 +20,13 @@ export async function funding() {
   const unspent = await sats(),
     receipts = [],
     ids = jobs();
-  async function lookup(id) {
-    const res = await fetch(api + "/tx/" + id, {
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(8000),
-    });
-    await res.body?.cancel();
-    return res.status;
-  }
   for (const n of ids) {
     if (!exists(prefix(n) + "commit.json")) continue;
     const row = get(n, "commit");
     const closed =
       exists(prefix(n) + "result.json") && exists(prefix(n) + "scan.json");
-    if (await stillReserved(row, closed, unspent, lookup)) receipts.push(row);
+    if (await stillReserved(row, closed, unspent, bitcoin.absent))
+      receipts.push(row);
   }
   const coins = available(unspent, receipts);
   const slots = slotCount(

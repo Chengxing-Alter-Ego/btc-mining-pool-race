@@ -69,7 +69,7 @@ test("R-59 | accept an independent commitment at the inclusive cutoff", async ()
   assert.ok(s.complete);
 });
 test("R-56 | missing transaction alone cannot release an input", () => {
-  assert.ok(releaseAllowed(receipt, 404, [coin]));
+  assert.ok(releaseAllowed(receipt, true, [coin]));
   for (const status of [200, 429, 500])
     assert.ok(!releaseAllowed(receipt, status, [coin]));
   for (const coins of [
@@ -77,9 +77,9 @@ test("R-56 | missing transaction alone cannot release an input", () => {
     [{ ...coin, vout: 1 }],
     [{ ...coin, status: { confirmed: false } }],
   ])
-    assert.ok(!releaseAllowed(receipt, 404, coins));
+    assert.ok(!releaseAllowed(receipt, true, coins));
   assert.ok(
-    !releaseAllowed({ ...receipt, inputs: [id + ":0", id + ":1"] }, 404, [
+    !releaseAllowed({ ...receipt, inputs: [id + ":0", id + ":1"] }, true, [
       coin,
     ]),
   );
@@ -130,12 +130,12 @@ test("R-58 | resume a throttled scan at the failed height", async () => {
 });
 test("R-56 | keep late reservations until the transaction is absent and every input is back", async () => {
   const { stillReserved } = await import("./recovery.mjs");
-  const yes = async () => 404;
+  const yes = async () => true;
   assert.equal(await stillReserved(receipt, false, [coin], yes), true);
   assert.equal(await stillReserved(receipt, true, [coin], yes), false);
   assert.equal(await stillReserved(receipt, true, [], yes), true);
   assert.equal(
-    await stillReserved(receipt, true, [coin], async () => 200),
+    await stillReserved(receipt, true, [coin], async () => false),
     true,
   );
   assert.equal(

@@ -1,5 +1,6 @@
 {
   "network": "Testnet3",
+  "bitcoinFallbacks": ["https://mempool.space/testnet/api"],
   "firstJob": 3,
   "entrySeconds": 6600,
   "intervalSeconds": 4800,

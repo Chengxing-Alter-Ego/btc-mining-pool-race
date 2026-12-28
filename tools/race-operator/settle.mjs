@@ -8,6 +8,7 @@ import {
   exists,
   assert,
   api,
+  bitcoin,
   proofRpc,
   client,
   btc,
@@ -25,7 +26,7 @@ const manifest = read("testnet3.json"),
   d = manifest.deployment,
   meta = read(pre + "open-terms.json");
 async function get(path) {
-  const x = await fetch(api + path, {
+  const x = await bitcoin.fetch(api + path, {
     cache: "no-store",
     signal: AbortSignal.timeout(20000),
     redirect: "error",

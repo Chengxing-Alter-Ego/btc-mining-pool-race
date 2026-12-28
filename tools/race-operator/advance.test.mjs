@@ -49,7 +49,7 @@ function pass(params) {
    import fs from "node:fs"; import assert from "node:assert/strict";export {fs,assert};
    const opts=${JSON.stringify(params)};
    export const read=f=>JSON.parse(fs.readFileSync(f)),save=(f,v)=>fs.writeFileSync(f,JSON.stringify(v)),exists=fs.existsSync,
-    error=e=>{throw e}, now=()=>1000,genesis=async()=>{},lock=()=>0,api="https://example.invalid",client={},manifest0={deployment:{}},
+    error=e=>{throw e}, now=()=>1000,genesis=async()=>{},lock=()=>0,api="https://example.invalid",bitcoin={agree:async()=>{},absent:async()=>!opts.http||opts.http===404,fetch:(...args)=>fetch(...args),broadcast:async body=>{assert.equal(body,"abab");console.log("replay")}},client={},manifest0={deployment:{}},
     ccc={hashCkb:()=>"terms",hexFrom:x=>x},btc={height:async()=>opts.tip??20,hash:async()=>"anchor"},
     b={parseBitcoin:()=>({txid:opts.corrupt?"bad":"${txid}"})},
     sats=async()=>opts.spent?[]:[{txid:"${input}",vout:0,status:{confirmed:true}}],

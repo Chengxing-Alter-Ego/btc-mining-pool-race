@@ -1,3 +1,4 @@
+import { sources } from "./bitcoin-sources.mjs";
 import { ccc } from "@ckb-ccc/core";
 import * as r from "../../race-sdk/dist/index.js";
 import * as rt from "../../race-sdk/runtime.mjs";
@@ -22,7 +23,14 @@ const wallets = read("wallets.json"),
   api = feed0.bitcoinApi,
   proofRpc = "https://spv-testnet.rgbpp.com";
 const client = new ccc.ClientPublicTestnet({ url: rpc, fallbacks: [] }),
-  btc = new r.BitcoinSource(api);
+  bitcoin = sources(
+    api,
+    read("policy.json").bitcoinFallbacks ??
+      read(new URL("./testnet3.example.json", import.meta.url))
+        .bitcoinFallbacks,
+    manifest0.bitcoinGenesis,
+  ),
+  btc = new r.BitcoinSource(api, bitcoin.fetch);
 const tip = async () => await client.getTipHeader();
 const now = () => Math.floor(Date.now() / 1000);
 const known = () => {
@@ -76,7 +84,7 @@ async function plain(i) {
   return list;
 }
 const sats = async () => {
-  const x = await fetch(api + "/address/" + op.bitcoin + "/utxo", {
+  const x = await bitcoin.fetch(api + "/address/" + op.bitcoin + "/utxo", {
     signal: AbortSignal.timeout(18000),
   });
   assert.equal(x.status, 200);
@@ -136,6 +144,7 @@ export {
   feed0,
   rpc,
   api,
+  bitcoin,
   proofRpc,
   client,
   btc,

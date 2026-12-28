@@ -1,3 +1,4 @@
+import { sources } from "./bitcoin-sources.mjs";
 // Import Ready outputs into an empty directory. Never sign or send a transaction here.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -37,7 +38,13 @@ assert.ok(
   "Use an empty state directory",
 );
 const client = new ccc.ClientPublicTestnet({ url: feed.ckbRpc, fallbacks: [] });
-const btc = new r.BitcoinSource(feed.bitcoinApi);
+const bitcoin = sources(
+  feed.bitcoinApi,
+  p.bitcoinFallbacks ??
+    read(new URL("./testnet3.example.json", import.meta.url)).bitcoinFallbacks,
+  manifest.bitcoinGenesis,
+);
+const btc = new r.BitcoinSource(feed.bitcoinApi, bitcoin.fetch);
 const d = await r.verifyNetwork(manifest, client, btc);
 const code = fs.readFileSync(
   new URL("../../build/preflight-testnet3/mining-pool-race", import.meta.url),

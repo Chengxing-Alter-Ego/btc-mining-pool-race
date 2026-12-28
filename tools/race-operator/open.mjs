@@ -8,6 +8,7 @@ import {
   exists,
   assert,
   api,
+  bitcoin,
   client,
   btc,
   now,
@@ -84,10 +85,12 @@ async function run() {
     );
     const bh = await btc.height(),
       probeAt = await probe(bh - 14, d.spvTypeHash);
-    const live = await fetch(api + "/blocks/" + bh, {
-      signal: AbortSignal.timeout(15000),
-      redirect: "error",
-    }).then((x) => x.json());
+    const live = await bitcoin
+      .fetch(api + "/blocks/" + bh, {
+        signal: AbortSignal.timeout(15000),
+        redirect: "error",
+      })
+      .then((x) => x.json());
     assert.ok(live[0].height === bh && live[0].id === (await btc.hash(bh)));
     if (now() - live[9].timestamp < 900) {
       console.log(slot.letter, "hold rapid BTC blocks");

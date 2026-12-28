@@ -57,6 +57,11 @@ node "$ROOT/tools/race-operator/start.mjs" --run-testnet3
 
 ## 4. 运行与恢复
 
+Testnet3 主办方先用只读配置里的 Bitcoin API，再用 `policy.json` 的 `bitcoinFallbacks`。默认备用源为 [mempool.space](https://mempool.space/testnet/docs/api/rest)。使用不同主机的 HTTPS [Esplora API](https://github.com/Blockstream/esplora/blob/master/API.md)，至少保留一个备用源。`recoveryBlockApi` 可以指定已配置的源优先提供历史区块。各源通过创世块校验后才接收地址查询和已签名交易。
+
+读取超时或失败时可切换到下一个源。广播重试只转发相同字节，并校验返回的 txid。归档未被网络收录的交易前，至少两个源要同时确认查不到交易、所有输入均未花费。扫描未找到承诺时，至少两个源核对截止区块一致后才可退款。证据冲突时暂缓。只有两个源时，单源故障会推迟这些核对。以上配置仅用于主办方，网页只读服务和 CKB 取证服务各自独立。
+
+
 保留开局探针、封盘和承诺回执。新交易在广播前把已签名交易写进私有状态目录。承诺窗口内，交易查不到且全部输入仍已确认、未花费时，主办方可在三分钟后重播原交易。旧回执没有保存签名交易时，等待核对。
 
 封盘交易换块或承诺截止时仍缺少有效承诺，主办方核对当前封盘引用，从截止高度回查至开局时已核验的 SPV 锚点。每轮最多查五个高度，进度保存在 `rN-scan.json`。锚点变化后重查。发现其他人及时提交的承诺时转入结算。没查完时暂缓判断。失效交易的输入经核实仍可用时，原回执归档到 `rN-retired-<txid>.json`。等待期从退款申请确认时算起。开局延迟时检查 `rN-advance.log`、超期警告和最新可用及预留次数。

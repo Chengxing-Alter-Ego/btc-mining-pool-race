@@ -19,7 +19,7 @@ test("R-113 | a refund request spent the seal, resume without requiring it live"
       import assert from 'node:assert/strict'; export {assert}; export const read=()=>({lastCommit:100}), exists=f=>f==="r15-missed.json"||f==="r15-request.json",
         r={verifyNetwork:async()=>{},loadBorn:async()=>{throw Error("seal already spent")}},
         btc={height:async()=>Number(process.argv[4])},genesis=async()=>{},error=e=>{throw e},
-        ccc={},json={},save={},op={},api={},client={},tip={},now={},key={};
+        ccc={},json={},save={},op={},bitcoin={},api={},client={},tip={},now={},key={};
     `,
     );
     stub(

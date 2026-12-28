@@ -10,6 +10,7 @@ import {
   assert,
   op,
   api,
+  bitcoin,
   client,
   btc,
   tip,
@@ -33,7 +34,7 @@ async function run() {
   await r.verifyNetwork(manifest, client, btc);
   if (exists(name + ".json")) {
     const prev = read(name + ".json");
-    const x = await fetch(api + "/tx/" + prev.txid + "/status");
+    const x = await bitcoin.fetch(api + "/tx/" + prev.txid + "/status");
     assert.ok(x.ok);
     console.log(prev.txid, await x.json());
     return;
@@ -80,7 +81,7 @@ async function run() {
     pick,
     op.scriptPubKey,
     async (id) => {
-      const res = await fetch(api + "/tx/" + id + "/hex", {
+      const res = await bitcoin.fetch(api + "/tx/" + id + "/hex", {
         redirect: "error",
         signal: AbortSignal.timeout(18000),
       });
@@ -125,22 +126,13 @@ async function run() {
     submittedAt: now(),
   });
   save(name + "-job.json", { pool, inputs, outputs, fee });
-  const q = await fetch(api + "/tx", {
-    method: "POST",
-    body: hex,
-    headers: { "content-type": "text/plain" },
-    redirect: "error",
-    signal: AbortSignal.timeout(30000),
-  });
-  const res = (await q.text()).trim();
-  console.log("broadcast response", q.status, res === tx.id);
-  if (!q.ok || res !== tx.id) throw Error(q.status + " " + res.slice(0, 170));
+  await bitcoin.broadcast(hex, tx.id);
   save(name + ".json", {
     ...record,
     signedHex: hex,
     status: "broadcast",
     submittedAt: now(),
   });
-  console.log("broadcast", res);
+  console.log("broadcast", tx.id);
 }
 run().catch(error);

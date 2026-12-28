@@ -57,6 +57,11 @@ Defaults allow up to 12 unresolved events. Openings are at least 80 minutes apar
 
 ## 4. Operations and recovery
 
+The Testnet3 worker uses the feed's Bitcoin API first and the HTTPS origins in `policy.json` → `bitcoinFallbacks` next. The shipped fallback is [mempool.space](https://mempool.space/testnet/docs/api/rest). Use distinct hosts that support the [Esplora API](https://github.com/Blockstream/esplora/blob/master/API.md). Keep at least one fallback. An optional `recoveryBlockApi` can prefer a configured origin for historical blocks. Every provider must match the configured genesis before receiving wallet queries or signed transactions.
+
+If a read stalls or fails, the next provider can serve it. A broadcast retry relays identical bytes and must return the expected txid. Before retiring an absent transaction, two sources must report it missing and all its inputs unspent. Before refunding after a negative scan, two sources must agree on the cutoff block. Conflicting evidence defers the decision. With only two sources, one outage can delay these checks. The browser feed and CKB proof provider have separate settings.
+
+
 Keep the opening probe, seal and submission receipts. A new submission records the signed transaction in the private state directory before broadcast. During the window the worker can retry those exact bytes after three minutes if the transaction is missing and every input is still confirmed and unspent. Legacy receipts without signed bytes wait for reconciliation.
 
 After a seal moves to another block, or when a commitment is missing at the cutoff, the worker checks the canonical seal and searches back to the verified SPV checkpoint from the opening probe. It scans at most five heights per pass and resumes from `rN-scan.json`. A changed anchor invalidates the checkpoint. A third-party match goes to settlement. A partial scan defers the decision. An expired receipt with returned inputs moves to `rN-retired-<txid>.json` after verification. The refund clock starts when the request confirms. Check `rN-advance.log`, the deadline warnings and the latest free and reserved counts if openings fall behind.

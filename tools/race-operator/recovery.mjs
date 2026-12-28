@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-export function releaseAllowed(receipt, status, coins) {
-  return status === 404 && inputsBack(receipt, coins);
+export function releaseAllowed(receipt, missing, coins) {
+  return missing === true && inputsBack(receipt, coins);
 }
 function inputsBack(receipt, coins) {
   const inputs = receipt.inputs ?? [receipt.input];
@@ -96,7 +96,7 @@ export async function stillReserved(row, closed, coins, lookup) {
   if (!closed || !inputsBack(row, coins)) return true;
   try {
     assert.match(row.txid, /^[a-f0-9]{64}$/);
-    return !releaseAllowed(row, await lookup(row.txid), coins);
+    return !releaseAllowed(row, await lookup(row), coins);
   } catch {
     return true;
   }
