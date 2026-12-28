@@ -31,6 +31,8 @@ Testnet3 默认先查 Blockstream，失败后改查 mempool.space。可在 `bitc
 | GET | 返回内容 |
 | --- | --- |
 | `/v1/snapshot` | 网络、CKB 同步位置、最新 Bitcoin 区块、全部活跃奖池 `lobby` 和已索引期次的首页 `rounds`。公共快照的 `account` 始终为空。 |
+| `/v1/trends` | 按高度降序返回最多 144 个连续的 BTC 区块。后台分批补齐，只发布与当前链尖相连的记录。大厅快照仍最多返回 12 块。 |
+| `/v1/rankings?days=7` | 按开局时间筛选同一 CKB 检查点下最近 1、7 或 30 天的已确认赛果。省略 days 查全部。地址组胜率包含滚存，玩家按收款 lock 分别统计入围注数和去重期数。实收奖金仅加总中奖输出，以十进制字符串表示 shannons。 |
 | `/v1/rounds?limit=20` | 按开局高度倒序列出各期，含进行中的期次。按 `phase` 区分历史。 |
 | `/v1/round?pool=0x…&period=1` | 指定期次和按名单顺序排列的 Bet outpoint。每期保存自己的映射、参数和开局引用。 |
 | `/v1/bets?lockHash=0x…&limit=20` | 该收款 lock 在配置范围内的所有下注，包括独立退款。按生成高度和内部行号倒序。 |

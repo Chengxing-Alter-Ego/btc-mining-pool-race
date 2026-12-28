@@ -7,6 +7,12 @@ const block = (height: number, amounts: number[]) => ({
   outputs: amounts.map((sats,i) => ({sats:String(sats),script:['0x51','0x52','0x53','0x54'][i]})),
   total:String(amounts.reduce((a,b)=>a+b,0)),
 })
+it('6.4: accepts 144 consecutive blocks and rejects a gap or an oversized response', () => {
+  const chain = Array.from({length:144}, (_,i)=>block(145-i,[10]))
+  expect(readTrail(chain[0],chain)).toHaveLength(144)
+  expect(readTrail(chain[0],chain.filter((_,i)=>i!==100))).toHaveLength(1)
+  expect(readTrail(chain[0],[...chain,block(1,[10])])).toHaveLength(1)
+})
 it('R-94: combines scripts per horse with a 90% threshold over ALL outputs and counts misses', () => {
   const chain=[block(5,[80,10,0,10]),block(4,[80,9,0,11]),block(3,[0,0,0,0]),block(2,[0,0,11,1])]
   const form=formFor(groups, readTrail(chain[0],chain))

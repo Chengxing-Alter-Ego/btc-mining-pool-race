@@ -14,6 +14,7 @@ mod chain_tests;
 mod config;
 mod decode;
 mod model;
+mod rankings;
 #[cfg(test)]
 mod tests;
 
@@ -116,14 +117,17 @@ fn main() -> Result<()> {
     let shared = state.clone();
     let bitcoin = cfg.clone();
     thread::spawn(move || {
-        let mut cache: Vec<Value> = Vec::new();
+        let mut cache: Arc<[Value]> = Arc::default();
         loop {
             let head = shared.read().unwrap().btc.clone();
             if let Some(block) = head {
-                if cache.first().is_none_or(|v| v["hash"] != block["hash"]) {
+                if cache.first().is_none_or(|v| v["hash"] != block["hash"])
+                    || (cache.len() < bitcoin_feed::WINDOW
+                        && cache.last().is_some_and(|v| v["height"] != 0))
+                {
                     match bitcoin_feed::recent(&bitcoin, &block, &cache) {
                         Ok(chain) => {
-                            cache = chain;
+                            cache = chain.into();
                             shared.write().unwrap().recent = cache.clone();
                         }
                         Err(e) => eprintln!("Bitcoin history: {e}"),

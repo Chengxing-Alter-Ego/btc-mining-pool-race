@@ -31,6 +31,8 @@ Use the wallet's full payout script hash, computed with the standard CKB script 
 | GET | Result |
 | --- | --- |
 | `/v1/snapshot` | Network, CKB checkpoint, last Bitcoin block, all active pools in `lobby`, and the first page of indexed periods in `rounds`. `account` stays null. |
+| `/v1/trends` | Up to 144 linked Bitcoin blocks, newest first. The background worker fills the window in batches. Only a history matching the current tip is published. The lobby snapshot keeps at most 12. |
+| `/v1/rankings?days=7` | Confirmed periods by opening time over the past 1, 7 or 30 days at one CKB checkpoint. Omit days for all periods. Group wins include carries. Player counts use admitted bets and distinct periods by payout lock. Prize totals are decimal shannons from winning outputs only. |
 | `/v1/rounds?limit=20` | Periods ordered by opening height, most recent first, including active periods. Use `phase` to separate history. |
 | `/v1/round?pool=0x…&period=1` | One period with the ordered roster of Bet outpoints. Each period preserves its own mapping, terms and opening reference. |
 | `/v1/bets?lockHash=0x…&limit=20` | A player's indexed Bets across the configured pools, including independent refunds, ordered by creation height and row ID, newest first. |

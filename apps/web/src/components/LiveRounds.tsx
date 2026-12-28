@@ -1,3 +1,5 @@
+import { useRead } from '../data/useRead.ts'
+import { LiveTrends } from './LiveStats.tsx'
 import { FieldBar } from './FieldBar.tsx'
 import { missedCommitments } from '../../../../deployments/testnet3-v4/assistance.json'
 import { Assistance } from './Assistance.tsx'
@@ -14,7 +16,7 @@ import { entryFits } from '../wallet.ts'
 import { SubmittedBets } from './SubmittedBets.tsx'
 import { RaceWallet } from './RaceWallet.tsx'
 import { canWrite } from '../wallet.ts'
-import { useEffect, useEffectEvent, useState, useMemo, useId } from 'react'
+import { Activity, useEffect, useState, useMemo, useId } from 'react'
 import { useCopy } from '../copy/index.ts'
 import {
   isHash,
@@ -48,31 +50,6 @@ import { Icon, Modal } from './ui.tsx'
 
 type Props = { source: TestnetSource; data: Snapshot }
 type Selected = Props & { r: RoundSummary }
-
-// Keep the last result on an outage, but never show it for a different
-// period, lock or page. Cancel pending reads on selection changes and exit.
-function useRead<T>(key: string | null, snapshot: Snapshot, load: (signal: AbortSignal) => Promise<T>, reuse = false) {
-  const [last, setLast] = useState<{ key: string; value?: T; failed: boolean }>()
-  // An admitted roster changes only when the round cell changes. A failed
-  // read can retry on the next snapshot, even if the cell stayed the same.
-  const cached = reuse && last?.key === key
-  const refresh = !reuse || (cached && last.failed) ? snapshot : cached ? null : key
-  const read = useEffectEvent(load)
-  useEffect(() => {
-    if (!key || !refresh) return
-    const controller = new AbortController()
-    read(controller.signal)
-      .then((value) => {
-        if (!controller.signal.aborted) setLast({ key, value, failed: false })
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setLast((prev) => ({ key, failed: true, value: prev?.key === key ? prev.value : undefined }))
-      })
-    return () => controller.abort()
-  }, [key, refresh])
-  return last?.key === key ? last : undefined
-}
 
 function Pager({
   cursor,
@@ -122,7 +99,7 @@ function label(r: RoundSummary, data: Snapshot, f: ReturnType<typeof useCopy>['f
   return f.active
 }
 
-export function Races({ source, data, stale }: Props & { stale: boolean }) {
+export function Races({ source, data, stale, trends }: Props & { stale: boolean; trends?: boolean }) {
   const t = useCopy(),
     f = t.feed
   const [selected, select] = useState('')
@@ -236,6 +213,10 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
         {cursor && !older && <p role="status">{f.loadingPage}</p>}
         {cursor && page && <small>{f.snapshot} #{formatInt(page.at.height)}</small>}
       </ScheduleStrip>
+      {trends && chosen && (r
+        ? <LiveTrends key={roundId(r) + r.openingRef} {...{r,source,data}} stale={stale || !!delayed} />
+        : <p role="status">{t.zh ? '开局后才有本场地址组，请选择已开局的比赛。' : 'Choose an opened race to see its groups.'}</p>)}
+      <Activity mode={trends ? 'hidden' : 'visible'}>
       {enabled && !delayed && isPublicRace(source.profile, data) && data.lobby && !data.lobby.some(item => status(item) === f.active) && (
         <Intermission data={data} />
       )}
@@ -260,6 +241,7 @@ export function Races({ source, data, stale }: Props & { stale: boolean }) {
           hashes={sent[roundId(r)] ?? []}
         />
       )}
+      </Activity>
     </>
   )
 }

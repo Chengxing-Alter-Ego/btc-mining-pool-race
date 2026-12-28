@@ -113,6 +113,7 @@ function summary(value: unknown) {
     roundRef: point(r.roundRef),
     ...(r.observerIdentity ? { observer: { operator: hash(record(r.observerIdentity).operator), genesis: hash(record(r.observerIdentity).genesis) } } : {}),
     openingRef: r.openingRef === undefined ? undefined : point(r.openingRef),
+    mappingHash: typeof r.mappingHash === 'string' && isHash(r.mappingHash) ? r.mappingHash : undefined,
     mappingBytes: r.mappingBytes === undefined ? undefined : text(r.mappingBytes),
     termsHash: r.termsHash === undefined ? undefined : hash(r.termsHash),
     count: number(r.count),
@@ -226,6 +227,51 @@ export function readSnapshot(value: unknown) {
   }
 }
 export type Snapshot = ReturnType<typeof readSnapshot>
+// These optional public reads never authorize a wallet action.
+function statistics(value: unknown, data: Snapshot) {
+  const { v, status } = reply(value)
+  check(status === 'ready' && data.status === 'ready' && v.network === data.network && v.genesis === data.genesis)
+  return v
+}
+export function readTrends(value: unknown, data: Snapshot) {
+  const btc = record(statistics(value, data).bitcoin)
+  const head = record(btc.block)
+  check(btc.status === 'ready' && data.bitcoin.status === 'ready' &&
+    head.hash === data.bitcoin.trail[0]?.hash && head.height === data.bitcoin.height)
+  return readTrail(head, btc.recent)
+}
+export function readRankings(value: unknown, data: Snapshot, days: number) {
+  const v = statistics(value, data)
+  const at = anchor(v.at)
+  check(v.days === days && at.height >= data.ckb.height &&
+    (at.height !== data.ckb.height || at.hash === data.ckb.hash))
+  const periods = number(v.periods)
+  function score(row: unknown) {
+    const s = record(row)
+    const hits = number(s.hits), total = number(s.total)
+    check(total > 0 && hits <= total)
+    return { id: hash(s.id), hits, total }
+  }
+  const groups = list(v.groups).map(row => {
+    const base = score(row)
+    check(base.total <= periods)
+    const scripts = list(record(row).scripts).map(text)
+    check(scripts.length && scripts.every(s => /^0x([0-9a-f]{2})+$/.test(s)))
+    return { ...base, name: text(record(row).name), scripts }
+  })
+  const players = list(v.players).map(row => {
+    const base = score(row)
+    const s = record(row)
+    const rounds = number(s.rounds), wins = number(s.wins)
+    check(rounds > 0 && rounds <= periods && rounds <= base.total && wins <= rounds && wins <= base.hits)
+    const paid = text(s.paid)
+    check(/^(0|[1-9]\d{0,38})$/.test(paid))
+    return { ...base, rounds, wins, paid: BigInt(paid) }
+  })
+  for (const rows of [groups,players]) check(new Set(rows.map(x=>x.id)).size === rows.length)
+  check(groups.reduce((sum,g)=>sum+g.hits,0) === periods)
+  return { at, periods, groups, players }
+}
 export type BetScope = (RoundKey & { groups?: RoundSummary['groups'] }) | { lockHash: string }
 export function readBets(value: unknown, scope: BetScope) {
   const { v, status } = reply(value)

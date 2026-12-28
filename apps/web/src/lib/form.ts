@@ -19,7 +19,7 @@ type Block = ReturnType<typeof coinbase>
 export function readTrail(head: unknown, raw: unknown): Block[] {
   let tip
   try { tip = coinbase(head) } catch { return [] }
-  if (!Array.isArray(raw) || raw.length < 2 || raw.length > 12) return [tip]
+  if (!Array.isArray(raw) || raw.length < 2 || raw.length > 144) return [tip]
   try {
     const blocks = raw.map(coinbase)
     if (blocks[0].hash !== tip.hash || blocks[0].height !== tip.height ||

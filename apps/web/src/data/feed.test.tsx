@@ -23,6 +23,11 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
       <App source={{ ...createTestnet(), getSnapshot: () => ({ data, status: data.status }) }} />,
     )
   }
+  it('6.4: keeps the four live navigation entries separate from practice', () => {
+    const view = html(live)
+    for (const caption of [t.arena, t.trends, t.ranks, t.bets]) expect(view).toContain(caption)
+    expect(view).not.toContain('mode=playground')
+  })
   it('R-135: put operator history in global navigation, never on an individual race card', () => {
     const item = {...round,observerIdentity:{operator:hash('9'),genesis:live.genesis}}
     const view = html({...live,network:'Testnet3',lobby:[item],rounds:{...page,items:[item]}})

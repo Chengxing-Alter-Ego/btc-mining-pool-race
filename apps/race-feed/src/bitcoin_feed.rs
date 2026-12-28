@@ -136,14 +136,39 @@ pub fn judge(round: &Value, observed: &Value) -> Result<Value> {
     Ok(out)
 }
 
+pub const WINDOW: usize = 144;
+
 // Newest first. The window is optional display data. A freshly read parent is
 // the only way into a cached suffix, including after a same-height replacement.
 fn history(
     head: &Value,
     cache: &[Value],
+    parent: impl FnMut(&Value) -> Result<Value>,
+) -> Result<Vec<Value>> {
+    // Publish the first 12 immediately, then extend only the oldest edge.
+    // An interrupted batch leaves the previously published prefix intact.
+    if cache
+        .first()
+        .is_some_and(|b| b["hash"] == head["hash"] && b["height"] == head["height"])
+    {
+        if cache.len() >= WINDOW || cache.last().is_some_and(|b| b["height"] == 0) {
+            return Ok(cache.to_vec());
+        }
+        let mut result = cache.to_vec();
+        let tail = result.pop().context("missing history")?;
+        let more = segment(&tail, &[], (WINDOW - result.len()).min(13), parent)?;
+        result.extend(more);
+        return Ok(result);
+    }
+    segment(head, cache, 12, parent)
+}
+fn segment(
+    head: &Value,
+    cache: &[Value],
+    limit: usize,
     mut parent: impl FnMut(&Value) -> Result<Value>,
 ) -> Result<Vec<Value>> {
-    let mut result = Vec::with_capacity(12);
+    let mut result = Vec::with_capacity(WINDOW);
     let mut current = head.clone();
     loop {
         let h = current["height"].as_u64().context("history height")?;
@@ -151,11 +176,11 @@ fn history(
             .iter()
             .position(|b| b["hash"] == current["hash"] && b["height"] == h)
         {
-            result.extend(cache[i..].iter().take(12 - result.len()).cloned());
+            result.extend(cache[i..].iter().take(WINDOW - result.len()).cloned());
             break;
         }
         let mut row = json!({"height":h,"hash":current["hash"],"outputs":current["outputs"],"total":current["total"]});
-        if result.len() == 11 || h == 0 {
+        if result.len() + 1 == limit || h == 0 {
             result.push(row);
             break;
         }
@@ -204,6 +229,21 @@ mod trail_tests {
     use super::*;
     fn fixture(n: u32) -> Value {
         json!({"hash":format!("{n:064x}"), "height":n, "outputs":[],"total":"0", "raw":"not sent"})
+    }
+    #[test]
+    fn trend_batches_preserve_links_and_roll_the_full_window() {
+        let mut chain = vec![];
+        for n in 1..=12 {
+            chain = history(&fixture(201), &chain, |b| {
+                Ok(fixture(b["height"].as_u64().unwrap() as u32 - 1))
+            })
+            .unwrap();
+            assert_eq!(chain.len(), n * 12);
+            assert!(chain.windows(2).all(|p| p[0]["parent"] == p[1]["hash"]));
+        }
+        let next = history(&fixture(202), &chain, |_| Ok(fixture(201))).unwrap();
+        assert_eq!(next.len(), 144);
+        assert_eq!(next[143]["height"], 59);
     }
     #[test]
     fn r94_follows_parents_reuses_only_linked_history_and_bounds_the_window() {
