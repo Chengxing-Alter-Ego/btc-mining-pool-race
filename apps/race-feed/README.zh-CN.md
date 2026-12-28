@@ -22,6 +22,8 @@ target/release/race-feed serve config/feed.example.json build/chain-only.sqlite 
 
 服务只监听 IPv4 回环地址，允许 localhost 和 127.0.0.1 来源的普通 GET 请求。前端可轮询快照。CKB 和 Bitcoin 分别在每次刷新结束 20 秒和 60 秒后再次查询。
 
+Testnet3 默认先查 Blockstream，失败后改查 mempool.space。可在 `bitcoinFallbacks` 中按顺序列出备用 Esplora 地址，省略该字段时只使用主源。切换时会重新核对创世区块并从头查询本次观测所需的数据。所有来源都失败时，缓存的最新区块仍标为过期。
+
 ## 接入「我的下注」
 
 前端从钱包取完整收款 lock，计算标准 CKB script hash 后查询。任何人都能查询公开记录，服务端能看到请求的哈希。钱包有多个收款 lock 时，逐个查询，再按 outpoint 合并。刚广播的交易由钱包或浏览器暂存。上链后，按交易哈希和十进制输出序号逐笔对上 Bet，改用接口返回的状态。练习场记录单独存放。

@@ -90,7 +90,7 @@ Race 在封盘时使用 BTCC 的 `0x01` 格式。`cellCommitment({ outPoint, blo
 | [TypeScript SDK 和命令行](race-sdk/README.zh-CN.md) | 基于 CCC 构造交易、生成映射、离线检查映射大小和哈希、交接封盘 PSBT 并独立结算。六种结算结果逐字节对照 VM 用例，Testnet3 已验证实际期次和双证明结算。 |
 | BTCC | SDK 和合约使用短格式的 Cell 引用。Race 查找匹配的承诺，并单独验证封盘条件。 |
 | [网络配置](docs/deployment.zh-CN.md) | Bitcoin Testnet3 和 Testnet4 共用 CKB 测试网，各自使用独立清单、只读服务配置和索引。两张测试网和主网均可离线检查。[Testnet3 v4 手册](docs/testnet3-runbook.zh-CN.md)提供已核实的代码输出与13 个池的配置。[15 场测试报告](https://github.com/EthanYuan/btc-mining-pool-race/issues/45)列出逐笔交易。 |
-| 主办方与观察者 | [SQLite 只读服务](apps/race-feed/README.zh-CN.md)、按池核对与执行、以最多四个已确认输入支付 Testnet3 承诺交易费，以及[独立漏单报告](tools/omission-report/README.zh-CN.md)。退款申请消耗封盘记录后，主办方可从申请回执继续执行超时退款。 主办方复核封盘所在的主链区块，分批查找承诺，核实超时预留后继续申请和执行退款。 Testnet3 主办方支持 Esplora 多源切换，释放预留和核实缺失承诺的截止区块时要求双源确认。 |
+| 主办方与观察者 | [SQLite 只读服务](apps/race-feed/README.zh-CN.md)、按池核对与执行、以最多四个已确认输入支付 Testnet3 承诺交易费，以及[独立漏单报告](tools/omission-report/README.zh-CN.md)。退款申请消耗封盘记录后，主办方可从申请回执继续执行超时退款。主办方复核封盘所在的主链区块，分批查找承诺，核实超时预留后继续申请和执行退款。Testnet3 只读服务与主办方都支持 Esplora 多源切换。主办方释放预留和核实缺失承诺的截止区块时要求双源确认。 |
 | 公开监督 | [自行复核](tools/omission-report/README.zh-CN.md#运行-testnet3-监督与费用报告)。Testnet3 顶部导航直达独立监督报告。展开历史漏单率可查看统计笔数与时间口径。单场展示本场网络费用，目标区块未命中时在首屏说明退款原因。 |
 | 协助推进比赛 | Testnet3 可预览封盘、BTC 承诺、凭证结算、申请或执行整局退款。协助者通过钱包支付网络费。开局和归集由主办方负责。进入退款流程后，赛马停止竞跑，页面区分等待期和待执行退款。等待期间显示最早可退款时间，核实有效证明后才显示结算入口。 |
 | 页面时间 | 开局、截止与退款时间跟随浏览器时区，并标明当地偏移量。 |

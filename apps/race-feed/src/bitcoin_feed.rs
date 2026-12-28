@@ -13,9 +13,24 @@ use molecule::prelude::Entity;
 use race_judge::{PoolMap, StrippedTransaction};
 use std::collections::BTreeMap;
 
-fn get(cfg: &Network, path: &str) -> Result<String> {
+// Keep a complete observation on one provider. A partial result from another
+// fork must never supply the coinbase for a different endpoint's tip.
+pub(crate) fn with_provider<T>(
+    cfg: &Network,
+    mut attempt: impl FnMut(&str) -> Result<T>,
+) -> Result<T> {
+    let mut last = None;
+    for endpoint in std::iter::once(&cfg.bitcoin_api).chain(&cfg.bitcoin_fallbacks) {
+        match attempt(endpoint) {
+            Ok(data) => return Ok(data),
+            Err(e) => last = Some(e),
+        }
+    }
+    Err(last.context("no configured Bitcoin API")?)
+}
+fn get(endpoint: &str, path: &str) -> Result<String> {
     Ok(String::from_utf8(request(
-        &format!("{}/{}", cfg.bitcoin_api.trim_end_matches('/'), path),
+        &format!("{}/{}", endpoint.trim_end_matches('/'), path),
         None,
     )?)?
     .trim()
@@ -57,22 +72,25 @@ pub fn block(height: u32, hash_hex: &str, txid: &str, raw: &[u8]) -> Result<Valu
     )
 }
 pub fn observe(cfg: &Network, height: Option<u32>) -> Result<Value> {
+    with_provider(cfg, |endpoint| observe_at(cfg, endpoint, height))
+}
+fn observe_at(cfg: &Network, endpoint: &str, height: Option<u32>) -> Result<Value> {
     ensure!(
-        get(cfg, "block-height/0")? == cfg.bitcoin_genesis,
+        get(endpoint, "block-height/0")? == cfg.bitcoin_genesis,
         "wrong Bitcoin genesis"
     );
     let height = match height {
         Some(h) => h,
-        None => get(cfg, "blocks/tip/height")?.parse()?,
+        None => get(endpoint, "blocks/tip/height")?.parse()?,
     };
     let path = format!("block-height/{height}");
-    let id = get(cfg, &path)?;
+    let id = get(endpoint, &path)?;
     hash(&id)?;
-    let txid = get(cfg, &format!("block/{id}/txid/0"))?;
+    let txid = get(endpoint, &format!("block/{id}/txid/0"))?;
     hash(&txid)?;
-    let raw = hex::decode(get(cfg, &format!("tx/{txid}/hex"))?)?;
+    let raw = hex::decode(get(endpoint, &format!("tx/{txid}/hex"))?)?;
     let out = block(height, &id, &txid, &raw)?;
-    ensure!(get(cfg, &path)? == id, "Bitcoin chain changed");
+    ensure!(get(endpoint, &path)? == id, "Bitcoin chain changed");
     Ok(out)
 }
 pub fn judge(round: &Value, observed: &Value) -> Result<Value> {
@@ -151,27 +169,33 @@ fn history(
 }
 
 pub fn recent(cfg: &Network, head: &Value, cache: &[Value]) -> Result<Vec<Value>> {
-    history(head, cache, |current| {
-        let id = txt(&current["hash"])?;
-        hash(id)?;
-        let header: bitcoin::block::Header =
-            deserialize(&hex::decode(get(cfg, &format!("block/{id}/header"))?)?)?;
+    with_provider(cfg, |endpoint| {
         ensure!(
-            header.block_hash().to_string() == id,
-            "history block mismatch"
+            get(endpoint, "block-height/0")? == cfg.bitcoin_genesis,
+            "wrong Bitcoin genesis"
         );
-        let parent = header.prev_blockhash.to_string();
-        let height = u32::try_from(current["height"].as_u64().context("history height")?)?;
-        if let Some(row) = cache
-            .iter()
-            .find(|b| b["hash"] == parent && b["height"] == height - 1)
-        {
-            return Ok(row.clone());
-        }
-        let txid = get(cfg, &format!("block/{parent}/txid/0"))?;
-        hash(&txid)?;
-        let raw = hex::decode(get(cfg, &format!("tx/{txid}/hex"))?)?;
-        block(height - 1, &parent, &txid, &raw)
+        history(head, cache, |current| {
+            let id = txt(&current["hash"])?;
+            hash(id)?;
+            let header: bitcoin::block::Header =
+                deserialize(&hex::decode(get(endpoint, &format!("block/{id}/header"))?)?)?;
+            ensure!(
+                header.block_hash().to_string() == id,
+                "history block mismatch"
+            );
+            let parent = header.prev_blockhash.to_string();
+            let height = u32::try_from(current["height"].as_u64().context("history height")?)?;
+            if let Some(row) = cache
+                .iter()
+                .find(|b| b["hash"] == parent && b["height"] == height - 1)
+            {
+                return Ok(row.clone());
+            }
+            let txid = get(endpoint, &format!("block/{parent}/txid/0"))?;
+            hash(&txid)?;
+            let raw = hex::decode(get(endpoint, &format!("tx/{txid}/hex"))?)?;
+            block(height - 1, &parent, &txid, &raw)
+        })
     })
 }
 

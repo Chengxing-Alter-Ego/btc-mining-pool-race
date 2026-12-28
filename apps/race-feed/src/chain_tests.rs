@@ -39,6 +39,7 @@ fn network() -> Network {
         ckb_rpc: "http://ckb".into(),
         ckb_genesis: h(1000),
         bitcoin_api: "http://btc".into(),
+        bitcoin_fallbacks: vec![],
         bitcoin_genesis: "01".repeat(32),
         network: "test".into(),
         confirmations: 24,

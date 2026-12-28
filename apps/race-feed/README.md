@@ -22,6 +22,8 @@ See [network configuration](../../docs/deployment.md) to run mainnet alongside t
 
 The HTTP listener binds to IPv4 loopback. Plain GET requests from a localhost or 127.0.0.1 origin are allowed. Poll the snapshot for updates. CKB and Bitcoin refresh independently, with 20 and 60 seconds between completed attempts.
 
+The Testnet3 profile tries Blockstream first, then mempool.space. Set `bitcoinFallbacks` to an ordered list of additional Esplora base URLs. Omit it for a single source. On failure the feed retries the observation from the start and checks the Bitcoin genesis on each provider. If all providers fail, a cached tip stays stale.
+
 ## Connect a player
 
 Use the wallet's full payout script hash, computed with the standard CKB script hash. The query is public. The server can see which hash is requested. A wallet with multiple payout scripts can query each hash separately and merge by outpoint. Pending broadcasts stay with the wallet or browser until indexed. When the signed transaction appears, reconcile each Bet by its transaction hash and decimal output index. Keep practice records separate.

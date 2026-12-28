@@ -29,6 +29,8 @@ pub struct Network {
     pub ckb_rpc: String,
     pub ckb_genesis: String,
     pub bitcoin_api: String,
+    #[serde(default)]
+    pub bitcoin_fallbacks: Vec<String>,
     pub bitcoin_genesis: String,
     pub network: String,
     pub confirmations: u64,
