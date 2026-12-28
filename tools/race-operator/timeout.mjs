@@ -13,7 +13,7 @@ import {
 } from "./core.mjs";
 import { median } from "./audit.mjs";
 import { issue, lookup } from "./tx.mjs";
-export async function timeout(n, send, h, late = null) {
+export async function timeout(n, send, h, late = null, scan = null) {
   assert.ok(Number.isInteger(n) && n > 0);
   const pre = "r" + n + "-",
     m = read(pre + "open-terms.json"),
@@ -25,7 +25,11 @@ export async function timeout(n, send, h, late = null) {
   );
   assert.ok(
     h >= m.lastCommit &&
-      (late ? late.block_height > m.lastCommit : !exists(pre + "commit.json")),
+      (scan
+        ? scan.complete && !scan.match && scan.last === m.lastCommit
+        : late
+          ? late.block_height > m.lastCommit
+          : !exists(pre + "commit.json")),
   );
   const reason = late ? "late-commit" : "missed-window";
   if (!exists(pre + "missed.json"))
@@ -41,6 +45,10 @@ export async function timeout(n, send, h, late = null) {
   await r.verifyNetwork(manifest, client, btc);
   const seal = read(pre + "seal.json"),
     cur = await r.loadBorn(client, { txHash: seal.hash, index: 0 }, false);
+  if (scan) {
+    assert.equal(scan.seal, cur.blockHash);
+    assert.equal(scan.anchor, await btc.hash(m.lastCommit));
+  }
   const a = r.readRound(d, cur.cell);
   assert.ok(
     a.phase === 1 && a.bets.length > 0 && a.config.operatorLock.eq(lock(0)),

@@ -115,7 +115,7 @@ const error = (e) => {
       .split("\n")
       .filter((line) => line.startsWith("    at "))
       .slice(0, 3)
-      .map((line) => line.slice(0, 130)),
+      .map((line) => line.replace(/file:\/\/.*\//, "").slice(0, 130)),
   );
   process.exitCode = 1;
 };

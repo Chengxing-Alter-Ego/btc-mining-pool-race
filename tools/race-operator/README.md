@@ -57,6 +57,11 @@ Defaults allow up to 12 unresolved events. Openings are at least 80 minutes apar
 
 ## 4. Operations and recovery
 
+Keep the opening probe, seal and submission receipts. A new submission records the signed transaction in the private state directory before broadcast. During the window the worker can retry those exact bytes after three minutes if the transaction is missing and every input is still confirmed and unspent. Legacy receipts without signed bytes wait for reconciliation.
+
+After a seal moves to another block, or when a commitment is missing at the cutoff, the worker checks the canonical seal and searches back to the verified SPV checkpoint from the opening probe. It scans at most five heights per pass and resumes from `rN-scan.json`. A changed anchor invalidates the checkpoint. A third-party match goes to settlement. A partial scan defers the decision. An expired receipt with returned inputs moves to `rN-retired-<txid>.json` after verification. The refund clock starts when the request confirms. Check `rN-advance.log`, the deadline warnings and the latest free and reserved counts if openings fall behind.
+
+
 - Check `status.json`, `balance.json`, `rN-*.json` and the logs against openings, rosters, commitment heights, payouts and refunds. A valid proof can still settle during the refund delay. For an empty round, missing map or uncertain submission, inspect the chain and use the SDK recovery commands.
 - In the working directory, `touch STOP-OPEN` suspends renewals, test bets and faucet requests while existing events continue. Use `touch PAUSE` to pause subsequent actions or `touch STOP-WORKER` to exit the loop. In-flight transactions may complete. Keep receipts and back up the entire state directory after stopping. Reconcile on-chain state, move the relevant marker aside and resume in the same directory.
 - `freeFaucet` defaults to false. If enabled, a player below 735 test CKB or an operator with fewer than three free BTC commitments can request free funds at most once per address per 24 hours. Credit only confirmed balances. Challenges require manual attention.

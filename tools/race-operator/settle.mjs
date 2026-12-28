@@ -1,4 +1,3 @@
-import { timeout } from "./timeout.mjs";
 import {
   r,
   rt,
@@ -79,7 +78,9 @@ async function run() {
   await genesis();
   await r.verifyNetwork(manifest, client, btc);
   if (exists(name + ".json")) return receipt();
-  const { txid } = read(pre + "commit.json"),
+  const { txid } = read(
+      pre + (exists(pre + "selection.json") ? "selection.json" : "commit.json"),
+    ),
     status = await get("/tx/" + txid + "/status"),
     height = await btc.height();
   console.log(
@@ -93,13 +94,13 @@ async function run() {
     meta.depthHeight,
   );
   if (!status.confirmed) throw Error("unconfirmed commitment");
-  if (status.block_height > meta.lastCommit)
-    return timeout(n, send, height, status);
+  if (status.block_height > meta.lastCommit) return; // Reconcile all timely alternatives on the next pass.
   assert.equal(await btc.hash(status.block_height), status.block_hash);
   let job;
   if (
     !exists(name + "-job.json") ||
     !exists(pre + "commit-status.json") ||
+    read(name + "-job.json").commitment.txid !== txid ||
     read(name + "-job.json").commitment.height !== status.block_height ||
     read(pre + "commit-status.json").block_hash !== status.block_hash
   ) {

@@ -104,20 +104,9 @@ async function maintain(n, height) {
   if (ready(n, "result") || paused()) return;
   const terms = get(n, "open-terms");
   if (!ready(n, "ui-picks")) return tx(n, "open");
-  if (ready(n, "commit")) {
-    if (
-      !ready(n, "commit-status") ||
-      height >= terms.depthHeight ||
-      ready(n, "settle") ||
-      now() >= terms.resultDeadline
-    )
-      await tx(n, "settle");
-    return;
-  }
   if (ready(n, "seal")) {
     if (get(n, "seal").status !== "committed") await tx(n, "phases", "seal");
-    else if (!ready(n, "missed") || now() >= terms.resultDeadline)
-      await tx(n, "commit-btc");
+    else await tx(n, "advance");
     return;
   }
   if (
@@ -156,6 +145,16 @@ async function tick() {
         sealed: ready(n, "seal"),
         committedBTC: ready(n, "commit-status"),
         missed: ready(n, "missed"),
+        pendingRefund: ready(n, "request"),
+        submission: ready(n, "commit") ? get(n, "commit").status : undefined,
+        scanNext:
+          ready(n, "scan") && !get(n, "scan").complete
+            ? get(n, "scan").next
+            : undefined,
+        overdue:
+          now() >= t.resultDeadline &&
+          !ready(n, "request") &&
+          !ready(n, "settle"),
       };
     }),
     next,
@@ -180,6 +179,17 @@ async function tick() {
     );
     return;
   }
+  const overdue = state.events.filter((e) => e.overdue).map((e) => e.n);
+  if (overdue.length) log("past result deadline", overdue.join(","));
+  if (!state.stopOpening && now() - state.earliest > policy.intervalSeconds)
+    log(
+      "opening overdue",
+      next,
+      "active",
+      active.length,
+      "available",
+      state.available,
+    );
   save("status.json", state);
   if (paused()) return;
   for (const n of active)
@@ -201,7 +211,15 @@ async function tick() {
   if (slot && height !== null && canOpen()) {
     const f = await funding();
     if (f.free < 1) {
-      log("awaiting test sats");
+      log(
+        "awaiting test sats",
+        "slots",
+        f.slots,
+        "reserved",
+        f.due,
+        "free",
+        f.free,
+      );
       return;
     }
     if ((await tx(next, "open")) && ready(next, "open"))

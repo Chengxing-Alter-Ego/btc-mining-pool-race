@@ -64,7 +64,7 @@ async function run() {
     "last",
     meta.lastCommit,
   );
-  if (bh >= meta.lastCommit) return timeout(n, send, bh);
+  if (bh >= meta.lastCommit) return; // The next advance pass scans the full window.
   if (confirm < 24) throw Error("CKB confirmations pending");
   assert.ok(Number.isSafeInteger(n) && n > 0);
   assert.equal(
@@ -118,7 +118,12 @@ async function run() {
     z.blockHash,
   );
   assert.ok(!exists("PAUSE") && !exists("STOP-WORKER"));
-  save(name + ".json", { ...record, status: "submitting", submittedAt: now() });
+  save(name + ".json", {
+    ...record,
+    signedHex: hex,
+    status: "submitting",
+    submittedAt: now(),
+  });
   save(name + "-job.json", { pool, inputs, outputs, fee });
   const q = await fetch(api + "/tx", {
     method: "POST",
@@ -128,8 +133,14 @@ async function run() {
     signal: AbortSignal.timeout(30000),
   });
   const res = (await q.text()).trim();
+  console.log("broadcast response", q.status, res === tx.id);
   if (!q.ok || res !== tx.id) throw Error(q.status + " " + res.slice(0, 170));
-  save(name + ".json", { ...record, status: "broadcast", submittedAt: now() });
+  save(name + ".json", {
+    ...record,
+    signedHex: hex,
+    status: "broadcast",
+    submittedAt: now(),
+  });
   console.log("broadcast", res);
 }
 run().catch(error);
