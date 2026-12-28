@@ -196,6 +196,8 @@ describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
     const view = html({ ...live, lobby: [pending], rounds: { ...page, items: [pending] } })
     for (const key of [t.feed.refundWaiting, t.sealTx, t.resultAt, t.confirmedAt, time(2300, t.zh), time(11000, t.zh)])
       expect(view).toContain(key)
+    expect(view).toContain(t.zh ? '等待期间无需操作' : 'No action needed')
+    expect(due).not.toContain(t.zh ? '等待期间无需操作' : 'No action needed')
     expect(view).not.toContain(t.feed.outcome.refund)
   })
   it('6.3: a closed pool still shows its last carry and settled transaction', () => {

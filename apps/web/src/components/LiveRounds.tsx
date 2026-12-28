@@ -350,7 +350,10 @@ function Track({ item, result, data, stale, state, now, nearby, jump, mine, view
                   : (t.zh ? 'BTC 封盘承诺未能按时确认，本场下注已全额退回。' : 'The Bitcoin commitment missed its deadline. All bets were refunded in full.')
                 : (t.zh ? '截止时仍未完成结算，整局退款申请已确认。' : 'The settlement deadline passed. The refund request is confirmed.')}
               {refundPending && r.requestAt !== null && state === f.refundWaiting && (
-                <span>{t.zh ? '最早可退款时间' : 'Earliest refund'} · {time(r.requestAt + r.terms.refundWait, t.zh)}</span>
+                <>
+                  <span>{t.zh ? '最早可退款时间' : 'Earliest refund'} · {time(r.requestAt + r.terms.refundWait, t.zh)}</span>
+                  <span>{t.zh ? '等待期间无需操作。若有有效证明，仍可结算。' : 'No action needed. Valid proofs can still settle this race.'}</span>
+                </>
               )}
               {refundPending && state === f.refundDue && (
                 <span>{t.zh ? '等待期已结束，退款交易尚未确认。' : 'The wait is over. The refund transaction is still unconfirmed.'}</span>

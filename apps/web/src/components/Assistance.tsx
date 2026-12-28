@@ -4,7 +4,6 @@ import { useWallet } from '../walletContext.ts'
 import type { RoundSummary, Snapshot } from '../data/feed.ts'
 import type { SourceConfig } from '../data/networks.ts'
 import { formatCkb } from '../lib/format.ts'
-import { time } from '../lib/names.ts'
 import { actions, isPublicRace, situation, type Kind } from '../lib/assist.ts'
 import type { Observed, Preview } from '../assistTransactions.ts'
 import config from '../../../../deployments/testnet3-v4/assistance.json'
@@ -145,6 +144,8 @@ function Checks({
   const highlight = choices.some((v) => v.highlight)
   const status = verified?.state.commitment
   if (!choices.length && !sent && !error && !busy) {
+    // The race header already shows the refund request and its deadline.
+    if (r.phase === 'refundPending') return null
     if (status === 'pending')
       return (
         <p className="assistance">
@@ -156,7 +157,13 @@ function Checks({
   return (
     <section className={'assistance' + (highlight ? ' urgent' : '')}>
       <div className="assist-title">
-        <strong>{zh ? '协助推进比赛' : 'Help advance this race'}</strong>
+        <strong>
+          {r.phase === 'refundPending'
+            ? manualOnly
+              ? zh ? '退款等待期已结束' : 'Refund wait ended'
+              : zh ? '已有有效结算证明' : 'Settlement proofs verified'
+            : zh ? '协助推进比赛' : 'Help advance this race'}
+        </strong>
         {choices.map(({ kind }) => (
           <span key={kind}>{names[kind]}</span>
         ))}
@@ -194,11 +201,6 @@ function Checks({
               {zh ? '剩余区块' : 'Blocks left'} {basis.last - tip!} · UniSat Testnet3
             </p>
           )}
-          {r.phase === 'refundPending' && basis.refund && median < basis.refund && (
-            <p>
-              {zh ? '最早整局退款时间' : 'Earliest refund'} · {time(basis.refund, zh)}
-            </p>
-          )}
           {auto && (
             <small role="status">
               {failed || verified?.unknown
@@ -231,7 +233,7 @@ function Checks({
               {zh ? '检查能否凭证明结算' : 'Check settlement proofs'}
             </button>
           )}
-          {(failed || verified?.unknown) && (
+          {auto && (failed || verified?.unknown) && (
             <button type="button" onClick={() => refresh((n) => n + 1)}>
               {zh ? '重新核对' : 'Retry check'}
             </button>
