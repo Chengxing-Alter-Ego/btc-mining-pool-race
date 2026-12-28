@@ -24,6 +24,8 @@ target/release/race-feed serve config/feed.example.json build/chain-only.sqlite 
 
 Testnet3 默认先查 Blockstream，失败后改查 mempool.space。可在 `bitcoinFallbacks` 中按顺序列出备用 Esplora 地址，省略该字段时只使用主源。切换时会重新核对创世区块并从头查询本次观测所需的数据。所有来源都失败时，缓存的最新区块仍标为过期。
 
+Testnet3 只读服务按哈希请求原始区块，核对区块头哈希和交易 Merkle 根后读取 coinbase。取不到原始块时可按交易 ID 核对首笔交易。Esplora 返回 404 时最多短暂重试两次。首次预览仍只读 12 块，更新时沿父块哈希回查到已有记录或 144 块上限。
+
 ## 接入「我的下注」
 
 前端从钱包取完整收款 lock，计算标准 CKB script hash 后查询。任何人都能查询公开记录，服务端能看到请求的哈希。钱包有多个收款 lock 时，逐个查询，再按 outpoint 合并。刚广播的交易由钱包或浏览器暂存。上链后，按交易哈希和十进制输出序号逐笔对上 Bet，改用接口返回的状态。练习场记录单独存放。

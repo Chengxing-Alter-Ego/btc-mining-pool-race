@@ -95,7 +95,14 @@ fn main() -> Result<()> {
     let shared = state.clone();
     let bitcoin = cfg.clone();
     thread::spawn(move || loop {
-        let result = bitcoin_feed::observe(&bitcoin, None);
+        let previous = shared
+            .read()
+            .unwrap()
+            .btc
+            .as_ref()
+            .and_then(|v| v["height"].as_u64())
+            .and_then(|h| u32::try_from(h).ok());
+        let result = bitcoin_feed::refresh_tip(&bitcoin, previous);
         {
             let mut s = shared.write().unwrap();
             match result {
@@ -119,7 +126,16 @@ fn main() -> Result<()> {
     thread::spawn(move || {
         let mut cache: Arc<[Value]> = Arc::default();
         loop {
+            // Notice a new tip promptly without increasing the request rate
+            // while the published window is complete.
             let head = shared.read().unwrap().btc.clone();
+            if head.is_none()
+                || (cache.len() == bitcoin_feed::WINDOW
+                    && head.as_ref().is_some_and(|b| b["hash"] == cache[0]["hash"]))
+            {
+                thread::sleep(Duration::from_secs(1));
+                continue;
+            }
             if let Some(block) = head {
                 if cache.first().is_none_or(|v| v["hash"] != block["hash"])
                     || (cache.len() < bitcoin_feed::WINDOW

@@ -71,25 +71,78 @@ pub fn block(height: u32, hash_hex: &str, txid: &str, raw: &[u8]) -> Result<Valu
         json!({"height":height,"hash":hash_hex,"tx":txid,"outputs":outputs,"total":total.to_string(),"raw":hex0(bytes),"provisional":true}),
     )
 }
-pub fn observe(cfg: &Network, height: Option<u32>) -> Result<Value> {
-    with_provider(cfg, |endpoint| observe_at(cfg, endpoint, height))
+// Testnet3 can advance by dozens of blocks between two polls. Fetching
+// a raw block by hash keeps the header and coinbase together even while
+// an explorer's transaction index is catching up.
+fn raw_observation(height: u32, id: &str, raw: &[u8]) -> Result<Value> {
+    let full: bitcoin::Block = deserialize(raw)?;
+    ensure!(full.block_hash().to_string() == id, "wrong Bitcoin block");
+    ensure!(full.check_merkle_root(), "wrong Bitcoin transaction root");
+    let coinbase = full.txdata.first().context("missing coinbase")?;
+    let mut out = block(
+        height,
+        id,
+        &coinbase.compute_txid().to_string(),
+        &serialize(coinbase),
+    )?;
+    out["parent"] = json!(full.header.prev_blockhash.to_string());
+    Ok(out)
 }
-fn observe_at(cfg: &Network, endpoint: &str, height: Option<u32>) -> Result<Value> {
+
+fn by_hash(endpoint: &str, height: u32, id: &str, prefer_block: bool) -> Result<Value> {
+    hash(id)?;
+    if prefer_block {
+        let url = format!("{}/block/{id}/raw", endpoint.trim_end_matches('/'));
+        if let Ok(raw) = request(&url, None) {
+            return raw_observation(height, id, &raw);
+        }
+    }
+    let txid = get(endpoint, &format!("block/{id}/txid/0"))?;
+    hash(&txid)?;
+    let raw = hex::decode(get(endpoint, &format!("tx/{txid}/hex"))?)?;
+    block(height, id, &txid, &raw)
+}
+
+// A replica can answer with a tip hundreds of blocks behind another.
+// Compare fresh readings, never promote the previous poll to a new one.
+// The chosen height still needs a canonical hash check around the read.
+fn sample_tip(previous: Option<u32>, mut read: impl FnMut() -> Result<u32>) -> Result<u32> {
+    let mut best = read()?;
+    for _ in 0..2 {
+        if previous.is_none_or(|h| best >= h) {
+            break;
+        }
+        best = best.max(read()?);
+    }
+    Ok(best)
+}
+pub fn refresh_tip(cfg: &Network, previous: Option<u32>) -> Result<Value> {
+    with_provider(cfg, |endpoint| observe_at(cfg, endpoint, None, previous))
+}
+
+pub fn observe(cfg: &Network, height: Option<u32>) -> Result<Value> {
+    with_provider(cfg, |endpoint| observe_at(cfg, endpoint, height, None))
+}
+fn observe_at(
+    cfg: &Network,
+    endpoint: &str,
+    height: Option<u32>,
+    previous: Option<u32>,
+) -> Result<Value> {
     ensure!(
         get(endpoint, "block-height/0")? == cfg.bitcoin_genesis,
         "wrong Bitcoin genesis"
     );
     let height = match height {
         Some(h) => h,
-        None => get(endpoint, "blocks/tip/height")?.parse()?,
+        None => sample_tip(
+            previous,
+            || Ok(get(endpoint, "blocks/tip/height")?.parse()?),
+        )?,
     };
     let path = format!("block-height/{height}");
     let id = get(endpoint, &path)?;
-    hash(&id)?;
-    let txid = get(endpoint, &format!("block/{id}/txid/0"))?;
-    hash(&txid)?;
-    let raw = hex::decode(get(endpoint, &format!("tx/{txid}/hex"))?)?;
-    let out = block(height, &id, &txid, &raw)?;
+    let out = by_hash(endpoint, height, &id, cfg.network == "Testnet3")?;
     ensure!(get(endpoint, &path)? == id, "Bitcoin chain changed");
     Ok(out)
 }
@@ -160,7 +213,10 @@ fn history(
         result.extend(more);
         return Ok(result);
     }
-    segment(head, cache, 12, parent)
+    // The cached suffix can be farther away than the 12-block lobby
+    // preview. Follow hash links to the old head, bounded by the window.
+    let limit = if cache.is_empty() { 12 } else { WINDOW };
+    segment(head, cache, limit, parent)
 }
 fn segment(
     head: &Value,
@@ -202,13 +258,17 @@ pub fn recent(cfg: &Network, head: &Value, cache: &[Value]) -> Result<Vec<Value>
         history(head, cache, |current| {
             let id = txt(&current["hash"])?;
             hash(id)?;
-            let header: bitcoin::block::Header =
-                deserialize(&hex::decode(get(endpoint, &format!("block/{id}/header"))?)?)?;
-            ensure!(
-                header.block_hash().to_string() == id,
-                "history block mismatch"
-            );
-            let parent = header.prev_blockhash.to_string();
+            let parent = if let Some(p) = current["parent"].as_str() {
+                p.to_owned()
+            } else {
+                let header: bitcoin::block::Header =
+                    deserialize(&hex::decode(get(endpoint, &format!("block/{id}/header"))?)?)?;
+                ensure!(
+                    header.block_hash().to_string() == id,
+                    "history block mismatch"
+                );
+                header.prev_blockhash.to_string()
+            };
             let height = u32::try_from(current["height"].as_u64().context("history height")?)?;
             if let Some(row) = cache
                 .iter()
@@ -216,10 +276,7 @@ pub fn recent(cfg: &Network, head: &Value, cache: &[Value]) -> Result<Vec<Value>
             {
                 return Ok(row.clone());
             }
-            let txid = get(endpoint, &format!("block/{parent}/txid/0"))?;
-            hash(&txid)?;
-            let raw = hex::decode(get(endpoint, &format!("tx/{txid}/hex"))?)?;
-            block(height - 1, &parent, &txid, &raw)
+            by_hash(endpoint, height - 1, &parent, cfg.network == "Testnet3")
         })
     })
 }
@@ -230,6 +287,42 @@ mod trail_tests {
     fn fixture(n: u32) -> Value {
         json!({"hash":format!("{n:064x}"), "height":n, "outputs":[],"total":"0", "raw":"not sent"})
     }
+    #[test]
+    fn a_lagging_replica_does_not_force_a_rewind_or_pin_an_old_tip() {
+        let mut heights = [800, 998, 1011].into_iter();
+        assert_eq!(
+            sample_tip(Some(1000), || Ok(heights.next().unwrap())).unwrap(),
+            1011
+        );
+        assert_eq!(sample_tip(Some(1000), || Ok(999)).unwrap(), 999);
+        assert!(sample_tip(Some(1000), || anyhow::bail!("unavailable")).is_err());
+    }
+    #[test]
+    fn raw_observation_requires_the_requested_block_and_transaction_root() {
+        let mut full = bitcoin::blockdata::constants::genesis_block(bitcoin::Network::Testnet);
+        let id = full.block_hash().to_string();
+        let raw = serialize(&full);
+        let row = raw_observation(0, &id, &raw).unwrap();
+        assert_eq!(row["tx"], full.txdata[0].compute_txid().to_string());
+        assert_eq!(row["parent"], full.header.prev_blockhash.to_string());
+        assert!(raw_observation(0, &"0".repeat(64), &raw).is_err());
+        full.txdata[0].output[0].value = bitcoin::Amount::from_sat(1);
+        assert!(raw_observation(0, &id, &serialize(&full)).is_err());
+    }
+
+    #[test]
+    fn tips_more_than_one_batch_apart_still_reconnect() {
+        let step = |b: &Value| Ok(fixture(b["height"].as_u64().unwrap() as u32 - 1));
+        let first = history(&fixture(200), &[], step).unwrap();
+        let next = history(&fixture(240), &first, step).unwrap();
+        assert_eq!(next.len(), 52);
+        assert_eq!(next.last().unwrap()["height"], 189);
+        assert!(next.windows(2).all(|p| p[0]["parent"] == p[1]["hash"]));
+        let fork = history(&fixture(450), &next, step).unwrap();
+        assert_eq!(fork.len(), WINDOW);
+        assert_eq!(fork.last().unwrap()["height"], 307);
+    }
+
     #[test]
     fn trend_batches_preserve_links_and_roll_the_full_window() {
         let mut chain = vec![];
