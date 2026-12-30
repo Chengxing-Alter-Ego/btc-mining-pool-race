@@ -12,7 +12,7 @@ test("R-92 | mainnet has no signing or faucet path", () => {
     { network: "Testnet4" },
     { feePerCommitSat: 161 },
     { maximumCKB: 311 },
-    { intervalSeconds: 6601 },
+    { maxUnresolved: 0 },
   ])
     assert.throws(() => config({ ...p, ...patch }));
   assert.throws(() =>
@@ -34,21 +34,21 @@ test("R-92 | only approved transitions within per-transaction caps", () => {
   assert.throws(() => authorize(p, "r3-open", 1n, 3, false));
   authorize(p, "r2-refund", 10000n, 3, false);
 });
-test("R-92 | spread openings, prefer oldest ready pool and reserve BTC for live rounds", () => {
+test("R-92 | immediately prefer oldest ready pool and reserve BTC for live rounds", () => {
   assert.equal(slotCount([775, 775, 775, 775], 1, p), 15);
   assert.equal(slotCount([454, 200], 1, p), 0);
   const options = [
     { letter: "A", previous: 2 },
     { letter: "B", previous: 1 },
   ];
-  assert.equal(select(options, () => true, 0, 4800, p).letter, "B");
-  assert.equal(select(options, (n) => n === 2, 0, 4800, p).letter, "A");
+  assert.equal(select(options, () => true, 0, p).letter, "B");
+  assert.equal(select(options, (n) => n === 2, 0, p).letter, "A");
   assert.equal(
-    select(options, () => true, 0, 4799, p),
+    select(options, () => true, 12, p),
     undefined,
   );
   assert.equal(
-    select(options, () => true, 12, 4800, p),
+    select(options, () => false, 1, p),
     undefined,
   );
 });
@@ -67,60 +67,33 @@ test("R-92 | collect the admitted prefix in bounded batches without reordering",
   assert.equal(incoming.length, 2000);
 });
 
-test("R-94 | refill only when every live round has lost entry", async () => {
-  const { refillNeeded } = await import("./policy.mjs");
-  const round = { betDeadline: 2000, sealDeadline: 3200, lastCommit: 105 };
-  const open = { confirmations: 24, phase: 0, count: 4, slots: 5 };
-  const need = (states, height = 100, time = 1000) =>
-    refillNeeded(
-      states.map((state) => ({ ...round, state })),
-      height,
-      time,
-      async (r) => r.state,
-    );
-  // Four ten-minute blocks until seal, plus one spare. Equality still fits.
-  assert.equal(await need([open]), false);
-  assert.equal(await need([open], 101), true);
-  assert.equal(await need([open], 100, 1940), true);
-  assert.equal(await need([{ ...open, count: 5 }]), true);
-  assert.equal(await need([{ ...open, phase: 1 }]), true);
-  assert.equal(await need([{ ...open, count: 5 }, open]), false);
-  assert.equal(await need([], 100), true);
-  for (const uncertain of [
-    null,
-    { ...open, confirmations: 23 },
-    { ...open, count: undefined },
-  ])
-    assert.equal(await need([{ ...open, count: 5 }, uncertain], 101), false);
-  assert.equal(await need([open], null), false);
-  assert.equal(await need([{ ...open, count: 5 }], null), false);
-  assert.equal(await need([], -1), false);
-  assert.equal(await need([{ ...open, phase: 99 }]), false);
-  assert.equal(await need([{ ...open, count: 6 }], 101), false);
-  assert.equal(await need([{ ...open, slots: 0, count: 0 }]), false);
-  assert.equal(await need([{ ...open, confirmations: NaN }], 101), false);
-  assert.equal(await need([open], 100, 1939), false);
+test("R-94 | ready pools progress independently and rotate after a deferral", () => {
+  const pools = [
+    { letter: "K", previous: 165 },
+    { letter: "L", previous: 166 },
+  ];
+  const legacy = config({ ...p, intervalSeconds: 4800 });
+  assert.equal(select(pools, () => true, 3, legacy).letter, "K");
+  assert.equal(select(pools, () => true, 3, legacy, 165).letter, "L");
+  assert.equal(select(pools, () => true, 3, legacy, 166).letter, "K");
+  assert.equal(select(pools, (n) => n === 165, 11, p, 165).letter, "K");
+  assert.equal(
+    select(pools, () => true, 12, p, 165),
+    undefined,
+  );
 });
 
-test("R-94 | a refill skips only the interval and respects the unresolved limit", () => {
-  const pools = [
-    { letter: "M", previous: 3 },
-    { letter: "A", previous: 1 },
-  ];
-  const choose = (count, ready, refill) =>
-    select(pools, ready, count, 600, p, refill);
-  assert.equal(choose(2, () => true, true)?.letter, "A");
-  assert.equal(choose(2, (n) => n === 3, true)?.letter, "M");
-  assert.equal(
-    choose(2, () => true, false),
-    undefined,
-  );
-  assert.equal(
-    choose(2, () => false, true),
-    undefined,
-  );
-  assert.equal(
-    choose(12, () => true, true),
-    undefined,
-  );
+test("R-94 | twelve openings at one tip use distinct targets within depth bounds", async () => {
+  const { nextTarget } = await import("./policy.mjs");
+  const used = [];
+  for (let i = 0; i < 12; i++) {
+    const target = nextTarget(5436587, 5436000, used, p);
+    assert.equal(target, 5436625 + i);
+    used.push(target);
+  }
+  assert.equal(nextTarget(100, 151, [138, 152], p), 153);
+  assert.equal(nextTarget(100, 101, [138, 140], p), 139);
+  for (const tip of [null, -1, NaN, 4294967295])
+    assert.throws(() => nextTarget(tip, 1, [], p));
+  assert.throws(() => nextTarget(100, 1, [undefined], p));
 });

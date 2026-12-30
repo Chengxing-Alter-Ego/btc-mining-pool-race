@@ -470,3 +470,38 @@ it('R-94: follow all my horses beyond the first page without sending my account 
   }))
   await expect(loadTickets(r,source,controller.signal)).rejects.toThrow()
 })
+
+it('6.3: shows the reason beside refresh and clears it on recovery', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('location', { search: '?lang=zh-CN' })
+  const request = vi.fn().mockResolvedValueOnce(reply(live))
+  const s = createTestnet('', request)
+  const off = s.subscribe(() => {})
+  await vi.advanceTimersByTimeAsync(1)
+  const html = () => renderToStaticMarkup(<App source={s} />)
+  for (const [response, reason] of [
+    [() => reply({ ...live, status: 'stale' }), 'CKB 同步失败'],
+    [() => reply({ ...live, status: 'stale', now: 161 }), 'CKB 数据超过 90 秒未更新'],
+    [() => reply({ status: 'syncing' }, 503), '正在同步 CKB 历史记录'],
+    [() => reply({}, 502), 'HTTP 502'],
+    [() => { throw new DOMException('request', 'TimeoutError') }, '请求超时（15 秒）'],
+    [() => { throw new TypeError('internal address') }, '无法连接赛场'],
+    [() => reply({}), '数据校验失败'],
+  ] as const) {
+    request.mockImplementationOnce(response)
+    await s.refresh()
+    const view = html()
+    expect(view).toContain(reason)
+    expect(view).toContain('自动重试')
+    expect(view).not.toContain('internal address')
+    expect(view).not.toContain('class="warning"')
+    expect(view.indexOf(reason)).toBeGreaterThan(view.indexOf('chain-strip'))
+    expect(view.indexOf(reason)).toBeLessThan(view.indexOf('live-tabs'))
+    expect(s.getSnapshot()?.status).toBe('stale')
+  }
+  request.mockResolvedValueOnce(reply(live))
+  await vi.advanceTimersByTimeAsync(20000)
+  expect(html()).not.toContain('自动重试')
+  expect(s.getSnapshot()?.status).toBe('ready')
+  off()
+})

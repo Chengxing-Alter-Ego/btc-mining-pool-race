@@ -123,18 +123,14 @@ async function maintain(n, height) {
   if ((await tx(n, "collect-live")) && now() >= terms.sealDeadline)
     await tx(n, "phases", "seal");
 }
+let deferred = 0;
 async function tick() {
   const ids = jobs(),
     next = (ids.at(-1) ?? start - 1) + 1;
   const active = ids.filter((n) => !ready(n, "result"));
   const height = await btc.height().catch(() => null);
-  // A failed eligibility read must not delay collection or settlement.
   const slot =
-    canOpen() && height !== null
-      ? await candidate(next, height).catch((e) => {
-          log("opening check deferred", next, e.name);
-        })
-      : undefined;
+    canOpen() && height !== null ? candidate(next, deferred) : undefined;
   const state = {
     checked: now(),
     height,
@@ -164,12 +160,7 @@ async function tick() {
       };
     }),
     next,
-    earliest:
-      ids.length && !slot?.refill
-        ? get(ids.at(-1), "open-terms").created + policy.intervalSeconds
-        : now(),
     available: slot?.letter,
-    refill: slot?.refill ?? false,
     stopOpening: !canOpen(),
   };
   if (check) {
@@ -182,23 +173,13 @@ async function tick() {
         height,
         free: f.free,
         reserved: f.due,
-        earliest: state.earliest,
-        refill: state.refill,
+        available: state.available,
       }),
     );
     return;
   }
   const overdue = state.events.filter((e) => e.overdue).map((e) => e.n);
   if (overdue.length) log("past result deadline", overdue.join(","));
-  if (!state.stopOpening && now() - state.earliest > policy.intervalSeconds)
-    log(
-      "opening overdue",
-      next,
-      "active",
-      active.length,
-      "available",
-      state.available,
-    );
   save("status.json", state);
   if (paused()) return;
   for (const n of active)
@@ -217,7 +198,10 @@ async function tick() {
       policy.freeFaucet ? "--claim-low" : "--check",
     );
   }
-  if (slot && height !== null && canOpen()) {
+  // A settlement or refund above can have released a pool this tick.
+  const renewal =
+    canOpen() && height !== null ? candidate(next, deferred) : undefined;
+  if (renewal) {
     const f = await funding();
     if (f.free < 1) {
       log(
@@ -231,8 +215,20 @@ async function tick() {
       );
       return;
     }
-    if ((await tx(next, "open")) && ready(next, "open"))
-      log("renewal", slot.letter, next, get(next, "open").hash);
+    const opened = await tx(next, "open", String(deferred));
+    if (ready(next, "open")) {
+      deferred = 0;
+      if (opened)
+        log(
+          "renewal",
+          get(next, "open-terms").letter,
+          next,
+          get(next, "open").hash,
+        );
+    } else {
+      deferred = renewal.previous;
+      log("renewal deferred", renewal.letter, next);
+    }
   }
 }
 assert.equal(feed0.network, policy.network);

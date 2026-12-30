@@ -9,7 +9,6 @@ export function config(p) {
   for (const k of [
     "firstJob",
     "entrySeconds",
-    "intervalSeconds",
     "reviewSeconds",
     "minimumCKB",
     "maximumCKB",
@@ -18,11 +17,7 @@ export function config(p) {
     "maxUnresolved",
   ])
     assert.ok(Number.isSafeInteger(p[k]) && p[k] > 0, k);
-  assert.ok(
-    p.intervalSeconds <= p.entrySeconds &&
-      p.entrySeconds >= 600 &&
-      p.reviewSeconds >= 1200,
-  );
+  assert.ok(p.entrySeconds >= 600 && p.reviewSeconds >= 1200);
   assert.ok(
     p.slots >= 5 && p.slots <= 2000 && p.depth > p.leadBlocks + p.resultDepth,
   );
@@ -98,48 +93,23 @@ export function slotCount(values, due, p) {
   }
   return slots - due;
 }
-// Match the player's final-minute guard and entryFits estimate. An
-// unconfirmed opening or an uncertain read must never trigger a refill.
-export async function refillNeeded(rounds, height, now, inspect) {
-  if (!Number.isSafeInteger(height) || height < 0) return false;
-  for (const round of rounds) {
-    const { betDeadline, sealDeadline, lastCommit } = round;
-    if (![betDeadline, sealDeadline, lastCommit].every(Number.isSafeInteger))
-      return false;
-    const state = await inspect(round);
-    if (
-      !state ||
-      !Number.isSafeInteger(state.confirmations) ||
-      state.confirmations < 24
-    )
-      return false;
-    if (state.phase !== 0) {
-      if (![1, 2, 3].includes(state.phase)) return false;
-      continue;
-    }
-    const { count, slots } = state;
-    if (
-      !Number.isSafeInteger(count) ||
-      !Number.isSafeInteger(slots) ||
-      count < 0 ||
-      slots < 1 ||
-      count > slots
-    )
-      return false;
-    if (count === slots || now + 60 >= betDeadline) continue;
-    if (height + Math.ceil((sealDeadline - now) / 600) + 1 <= lastCommit)
-      return false;
-  }
-  return true;
+// A deferred pool yields to the next Ready pool for one pass.
+export function select(options, ready, count, p, after = 0) {
+  if (count >= p.maxUnresolved) return;
+  const waiting = options
+    .filter((s) => ready(s.previous))
+    .sort((a, b) => a.previous - b.previous);
+  return waiting.find((s) => s.previous > after) ?? waiting[0];
 }
 
-export function select(options, ready, count, elapsed, p, refill = false) {
-  if (count >= p.maxUnresolved || (elapsed < p.intervalSeconds && !refill))
-    return;
-  return options
-    .slice()
-    .sort((a, b) => a.previous - b.previous)
-    .find((s) => ready(s.previous));
+export function nextTarget(tip, previous, active, p) {
+  for (const h of [tip, previous, ...active])
+    assert.ok(Number.isSafeInteger(h) && h >= 0 && h <= 0xffffffff);
+  const taken = new Set(active);
+  let target = Math.max(tip + p.depth, previous + 1);
+  while (taken.has(target)) target++;
+  assert.ok(target + p.resultDepth <= 0xffffffff);
+  return target;
 }
 
 // auditPool orders eligible bets by birth height. Re-audit the new cell

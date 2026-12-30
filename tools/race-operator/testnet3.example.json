@@ -3,7 +3,6 @@
   "bitcoinFallbacks": ["https://mempool.space/testnet/api"],
   "firstJob": 3,
   "entrySeconds": 6600,
-  "intervalSeconds": 4800,
   "reviewSeconds": 1200,
   "minimumCKB": 300,
   "maximumCKB": 310,

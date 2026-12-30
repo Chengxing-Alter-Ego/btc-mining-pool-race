@@ -1,3 +1,4 @@
+import { nextTarget } from "./policy.mjs";
 import { selectMap } from "./select-map.mjs";
 import {
   r,
@@ -37,9 +38,11 @@ const send = process.argv[2] === "--send",
 async function run() {
   assert.equal(conf.network, "Testnet3");
   assert.ok(Number.isSafeInteger(index) && index >= start);
+  const after = Number(process.argv[4] ?? 0);
+  assert.ok(Number.isSafeInteger(after) && after >= 0);
   const slot = exists(name + ".json")
     ? read(pre + "open-terms.json")
-    : await candidate(index, await btc.height());
+    : candidate(index, after);
   if (!slot) {
     console.log("no slot now");
     return;
@@ -123,20 +126,19 @@ async function run() {
       (c) => c.cellOutput.capacity > 1500n * unit,
     );
     assert.ok(fund);
-    if (slot.refill) {
-      // Maintenance and map selection can outlast the entry estimate.
-      // Recheck the tip and selection before preparing a new opening.
-      const height = await btc.height();
-      if (
-        height !== bh ||
-        (await candidate(index, height))?.previous !== slot.previous
-      )
-        return;
-    }
+    // Recheck after sampling and funding before reserving this height.
+    const current = candidate(index, after);
+    if (current?.previous !== slot.previous || (await btc.height()) !== bh)
+      return;
     const ts = now(),
       betDeadline = ts + conf.entrySeconds,
       sealDeadline = betDeadline + conf.reviewSeconds;
-    const targetHeight = Math.max(bh + conf.depth, from.targetHeight + 1),
+    const targetHeight = nextTarget(
+        bh,
+        from.targetHeight,
+        current.active,
+        conf,
+      ),
       resultDeadline = ts + (targetHeight - bh) * 600 + 43200;
     const config = {
       ...a.config,
@@ -174,7 +176,6 @@ async function run() {
       parent: prev.hash,
       previous: slot.previous,
       openingCarry: String(a.carry),
-      refill: slot.refill,
       btcTip: bh,
       created: ts,
       betDeadline,

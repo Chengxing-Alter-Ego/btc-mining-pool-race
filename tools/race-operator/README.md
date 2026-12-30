@@ -53,9 +53,9 @@ cd "$RUN"
 node "$ROOT/tools/race-operator/start.mjs" --run-testnet3
 ```
 
-Defaults allow up to 12 unresolved events. Regular openings are 80 minutes apart with a 110-minute entry window and 20 minutes for review. Wait for 24 CKB opening confirmations. The target is at least 38 Bitcoin blocks ahead. Commit by H−6 inclusive and verify the result at H+5. A burst of blocks, low funds, lack of reusable pools or unavailable proofs can delay renewals.
+Each Ready pool can renew without a global interval. Legacy `intervalSeconds` is ignored. The default limit is 12 unresolved events. Each pass submits at most one opening, preferring the oldest Ready pool. A deferred pool yields to other Ready pools on the next pass. After submission, wait for inclusion and output verification before opening another pool. Entry still requires 24 CKB opening confirmations.
 
-The operator can renew the oldest Ready pool early when every period is sealed, full, in its final entry minute or short of Bitcoin commitment time under the player estimate. Pending confirmations or uncertain reads defer early renewal. The rapid-block guard, funding checks, pause controls and unresolved limit still apply. The next regular interval starts from the new opening. The `refill` flag in `status.json` indicates an early candidate.
+The default entry window is 110 minutes followed by 20 minutes for review. Choose the first target at least 38 Bitcoin blocks ahead and above the previous target for that pool, skipping heights reserved by unresolved periods. Commit by H−6 inclusive and verify the result at H+5. Rapid blocks, low funds or no reusable pool can still delay opening. Check free commitment slots and the unresolved limit before upgrading because faster openings increase funding demand.
 
 ## 4. Operations and recovery
 

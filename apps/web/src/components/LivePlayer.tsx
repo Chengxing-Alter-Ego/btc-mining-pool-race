@@ -5,7 +5,7 @@ import { canWrite } from '../wallet.ts'
 import { Activity, useState, useSyncExternalStore } from 'react'
 import { copies, CopyContext, useCopy } from '../copy/index.ts'
 import type { Snapshot } from '../data/feed.ts'
-import type { TestnetSource } from '../data/testnet.ts'
+import type { SyncIssue, TestnetSource } from '../data/testnet.ts'
 import { formatInt } from '../lib/format.ts'
 import { time } from '../lib/names.ts'
 import { useLanguage, useTheme } from '../state.ts'
@@ -104,7 +104,10 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
                   <option value="mainnet">{t.zh ? '主网 · 只读' : 'Mainnet · read only'}</option>
                 </select>
               )}
-              {data && <ChainStatus data={data} />}
+              {data && (
+                <ChainStatus data={data} issue={stale ? connection?.issue ?? 'ckb' : undefined}
+                  httpStatus={connection?.httpStatus} />
+              )}
               <button
                 className="feed-action"
                 onClick={() => void source.refresh()}
@@ -114,11 +117,6 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
                 {f.retry}
               </button>
             </div>
-            {stale && (
-              <p className="warning" role="status">
-                {f.stale}
-              </p>
-            )}
             {data?.lobby && (
               <div className="filters live-tabs">
                 <nav className="live-navigation" aria-label={t.zh ? '比赛导航' : 'Race navigation'}>
@@ -177,7 +175,7 @@ export function LivePlayer({ source }: { source: TestnetSource }) {
   )
 }
 
-function ChainStatus({ data }: { data: Snapshot }) {
+function ChainStatus({ data, issue, httpStatus }: { data: Snapshot; issue?: SyncIssue; httpStatus?: number }) {
   const t = useCopy()
   const btc = data.bitcoin
   return (
@@ -194,7 +192,13 @@ function ChainStatus({ data }: { data: Snapshot }) {
       {btc.status !== 'ready' && (
         <span className="status">{btc.status === 'stale' ? t.feed.btcStale : t.feed.btcMissing}</span>
       )}
-      <small>
+      <small className="chain-sync">
+        {issue && (
+          <strong role="status">
+            {t.feed.syncIssue[issue]}{issue === 'http' && httpStatus ? ' HTTP ' + httpStatus : ''}
+            {' · '}{t.feed.autoRetry}
+          </strong>
+        )}
         <time
           dateTime={new Date(data.checkedAt * 1000).toISOString()}
           title={new Date(data.checkedAt * 1000).toUTCString()}
