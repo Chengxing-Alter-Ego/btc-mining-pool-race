@@ -17,7 +17,10 @@ The [v4 manifest](../deployments/testnet3-v4/testnet3.json) identifies a real CK
 
 Use the [pinned toolchain](../AGENTS.md) and run these commands from the repository root. The optional record check targets this exact build. A later build with a different code hash requires separate verification.
 
+Reproduce this deployment with Ubuntu 24.04 and its Clang 18 (18.1.3). The ELF retains compiler version information in `.comment`, so a toolchain change can affect the code hash. Verify the complete file before release.
+
 ```sh
+export CLANG=clang-18
 make setup
 make preflight
 python3 scripts/check-testnet3-record.py

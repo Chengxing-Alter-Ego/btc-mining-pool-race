@@ -17,7 +17,10 @@
 
 按[工具链要求](../AGENTS.md)在仓库根目录运行。可选的登记核验针对本次构建。后续构建的代码哈希有变时，需要另行核实。
 
+复现本次部署请使用 Ubuntu 24.04 的 Clang 18（18.1.3）。ELF 的 `.comment` 保留编译器版本，工具链变化可能改变代码哈希。发布前核对完整文件。
+
 ```sh
+export CLANG=clang-18
 make setup
 make preflight
 python3 scripts/check-testnet3-record.py
