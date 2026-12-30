@@ -32,7 +32,7 @@ npm --prefix apps/web run dev -- --host 127.0.0.1 --port 5186 --strictPort
 
 ## 生产构建
 
-在 `apps/web` 运行 `make check` 完成类型检查、代码检查、测试和生产构建，也可用 `npm run build` 单独构建。只部署 `dist/`。生产构建排除练习场代码、回放控件和样例数据。数据源中断时，页面仍停留在用户选择的网络。
+在 `apps/web` 运行 `make check` 完成类型检查、代码检查、测试和生产构建，也可用 `npm run build` 单独构建。默认的 `dist/` 仅观察链上数据。发布 [Testnet3 v4](../../docs/testnet3-runbook.zh-CN.md) 时执行 `npm run build:testnet3`，部署仓库根目录下的 `build/player-testnet3-v4/`。生产构建排除练习场代码、回放控件和样例数据。数据源中断时，页面仍停留在用户选择的网络。
 
 访问旧的 `?mode=playground` 链接会进入**实网大厅**。只保留语言和网络，旧练习链接未指定网络时使用 Testnet3。场次、回放和账户参数会被清空，模拟注单不会转成实网下注。
 

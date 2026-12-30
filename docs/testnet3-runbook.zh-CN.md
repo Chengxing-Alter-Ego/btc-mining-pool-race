@@ -37,23 +37,14 @@ target/release/race-feed serve deployments/testnet3-v4/feed.testnet3.json build/
 
 另开终端执行 `curl -fsS http://127.0.0.1:8789/v1/snapshot`。核对 `network`、`genesis`、`bitcoinGenesis`、部署和全部池 ID。不同网络和观察配置使用独立的 SQLite。服务读取已确认的交易历史，不持有签名密钥。待索引追上再开放下注。
 
-在临时源码副本中用已核对的清单构建玩家页面。以下假定 SDK 和网页依赖已按上述步骤构建。
+在仓库根目录构建专用网页包。该命令测试钱包入口、可下注状态和部署匹配。默认构建仅供观察。
 
 ```sh
-set -eu
-repo=$PWD
-stage=$(mktemp -d "$repo/build/player.XXXXXXXX")
-mkdir -p "$stage/apps/web"
-cp -R config deployments "$stage/"
-cp -R apps/web/src apps/web/public apps/web/index.html apps/web/*.json apps/web/vite.config.ts "$stage/apps/web/"
-ln -s "$repo/race-sdk" "$stage/race-sdk"
-ln -s "$repo/apps/web/node_modules" "$stage/apps/web/node_modules"
-cp deployments/testnet3-v4/testnet3.json "$stage/deployments/testnet3.json"
-npm run build --prefix "$stage/apps/web"
-npm run dev --prefix "$stage/apps/web"
+npm run build:testnet3 --prefix apps/web
+npm run dev --prefix apps/web -- --mode testnet3-v4
 ```
 
-在显示的本地地址打开 `/?network=testnet3`。Vite 将 `/testnet3/v1/` 转发到本机服务。部署服务器时，用 HTTPS 提供生成的 `dist` 目录，将 `/testnet3/v1/` 下的 GET 请求转发到 `127.0.0.1:8789/v1/`，去掉凭据。Testnet4 的 `/v1/` 继续使用独立端口。内部服务只监听回环地址。每次发布后检查页面快照。迁移前保留上一版网页包和对应数据库。复制 SQLite 卷前先停写，监测证书续期、服务状态和两条链的高度。
+在显示的本地地址打开 `/?network=testnet3`。Vite 将 `/testnet3/v1/` 转发到本机服务。部署服务器时，用 HTTPS 提供`build/player-testnet3-v4/` 目录，将 `/testnet3/v1/` 下的 GET 请求转发到 `127.0.0.1:8789/v1/`，去掉凭据。Testnet4 的 `/v1/` 继续使用独立端口。内部服务只监听回环地址。每次发布后检查页面快照。迁移前保留上一版网页包和对应数据库。复制 SQLite 卷前先停写，监测证书续期、服务状态和两条链的高度。
 
 ## 运营与核账
 

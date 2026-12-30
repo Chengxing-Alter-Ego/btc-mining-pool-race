@@ -37,23 +37,14 @@ target/release/race-feed serve deployments/testnet3-v4/feed.testnet3.json build/
 
 In another shell, check `curl -fsS http://127.0.0.1:8789/v1/snapshot`. Compare `network`, `genesis`, `bitcoinGenesis`, deployment and all pool IDs. Use separate SQLite files per network and watch configuration. The feed reads confirmed history and has no signing key. Allow it to catch up before accepting entries.
 
-Build the player in a disposable source copy with the verified manifest. These commands assume the SDK and web dependencies were built above.
+Build from the repository root. The dedicated build tests wallet access, entry status and deployment matching. The default build is for observation only.
 
 ```sh
-set -eu
-repo=$PWD
-stage=$(mktemp -d "$repo/build/player.XXXXXXXX")
-mkdir -p "$stage/apps/web"
-cp -R config deployments "$stage/"
-cp -R apps/web/src apps/web/public apps/web/index.html apps/web/*.json apps/web/vite.config.ts "$stage/apps/web/"
-ln -s "$repo/race-sdk" "$stage/race-sdk"
-ln -s "$repo/apps/web/node_modules" "$stage/apps/web/node_modules"
-cp deployments/testnet3-v4/testnet3.json "$stage/deployments/testnet3.json"
-npm run build --prefix "$stage/apps/web"
-npm run dev --prefix "$stage/apps/web"
+npm run build:testnet3 --prefix apps/web
+npm run dev --prefix apps/web -- --mode testnet3-v4
 ```
 
-Use `/?network=testnet3` on the displayed local origin. Vite proxies `/testnet3/v1/` to the loopback feed. For a server, deploy the generated `dist` directory behind HTTPS. Forward GET requests under `/testnet3/v1/` to `127.0.0.1:8789/v1/` without credentials. Keep the Testnet4 path `/v1/` on its own port. Bind internal listeners to loopback. Check the player snapshot after each release. Preserve the previous web bundle and matching database before a migration. Stop the writer before copying a SQLite volume. Monitor certificate renewal, service health and both chain heights.
+Use `/?network=testnet3` on the displayed local origin. Vite proxies `/testnet3/v1/` to the loopback feed. For a server, deploy the generated `build/player-testnet3-v4/` directory behind HTTPS. Forward GET requests under `/testnet3/v1/` to `127.0.0.1:8789/v1/` without credentials. Keep the Testnet4 path `/v1/` on its own port. Bind internal listeners to loopback. Check the player snapshot after each release. Preserve the previous web bundle and matching database before a migration. Stop the writer before copying a SQLite volume. Monitor certificate renewal, service health and both chain heights.
 
 ## Operate and reconcile
 

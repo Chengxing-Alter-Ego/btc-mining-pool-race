@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
 import { copies, languages } from '../copy/index.ts'
+import { checkNetwork } from './networks.ts'
 import { createTestnet, connectNetwork } from './testnet.ts'
 import { readBets, readRoster, readSnapshot, readTarget, roundId } from './feed.ts'
 import { hash, at, pool, period, lockHash, point, round, page, base, live, bet } from './feedFixtures.ts'
@@ -12,6 +13,7 @@ const reply = (value: unknown, status = 200) => new Response(JSON.stringify(valu
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe.each(languages)('6.3: read-only feed (%s)', (lang) => {
@@ -380,8 +382,8 @@ describe.each(languages)('R-94: deployed testnet entry (%s)', (lang) => {
   const t = copies[lang]
   function view(count: number, now: number, stale = false) {
     vi.stubGlobal('location', { search: '?lang=' + lang + '&network=testnet3' })
+    vi.stubEnv('MODE', 'testnet3-v4')
     const source = connectNetwork('?network=testnet3')
-    const profile = { ...source.profile!, manifest: { ...source.profile!.manifest, deployment: {} as never } }
     const item = {
       ...round,
       count,
@@ -391,10 +393,17 @@ describe.each(languages)('R-94: deployed testnet entry (%s)', (lang) => {
       mappingBytes: '0x51',
       termsHash: hash('c'),
     }
-    const data = readSnapshot({ ...live, now, lobby: [item], rounds: { ...page, items: [item] } })
+    const manifest = source.profile!.manifest
+    const snapshot = {
+      ...live, now, network: manifest.network, genesis: manifest.ckbGenesis,
+      bitcoinGenesis: manifest.bitcoinGenesis, deployment: { ...manifest.deployment, pools: [pool] },
+      lobby: [item], rounds: { ...page, items: [item] },
+    }
+    checkNetwork(source.profile!, snapshot)
+    const data = readSnapshot(snapshot)
     return renderToStaticMarkup(
       <App
-        source={{ ...source, profile, getSnapshot: () => ({ data, status: stale ? 'stale' : data.status }) }}
+        source={{ ...source, getSnapshot: () => ({ data, status: stale ? 'stale' : data.status }) }}
       />,
     )
   }

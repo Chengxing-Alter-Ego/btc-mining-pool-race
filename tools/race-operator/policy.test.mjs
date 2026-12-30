@@ -66,3 +66,61 @@ test("R-92 | collect the admitted prefix in bounded batches without reordering",
   assert.deepEqual(collectionBatch(incoming.slice(1984)), incoming.slice(1984));
   assert.equal(incoming.length, 2000);
 });
+
+test("R-94 | refill only when every live round has lost entry", async () => {
+  const { refillNeeded } = await import("./policy.mjs");
+  const round = { betDeadline: 2000, sealDeadline: 3200, lastCommit: 105 };
+  const open = { confirmations: 24, phase: 0, count: 4, slots: 5 };
+  const need = (states, height = 100, time = 1000) =>
+    refillNeeded(
+      states.map((state) => ({ ...round, state })),
+      height,
+      time,
+      async (r) => r.state,
+    );
+  // Four ten-minute blocks until seal, plus one spare. Equality still fits.
+  assert.equal(await need([open]), false);
+  assert.equal(await need([open], 101), true);
+  assert.equal(await need([open], 100, 1940), true);
+  assert.equal(await need([{ ...open, count: 5 }]), true);
+  assert.equal(await need([{ ...open, phase: 1 }]), true);
+  assert.equal(await need([{ ...open, count: 5 }, open]), false);
+  assert.equal(await need([], 100), true);
+  for (const uncertain of [
+    null,
+    { ...open, confirmations: 23 },
+    { ...open, count: undefined },
+  ])
+    assert.equal(await need([{ ...open, count: 5 }, uncertain], 101), false);
+  assert.equal(await need([open], null), false);
+  assert.equal(await need([{ ...open, count: 5 }], null), false);
+  assert.equal(await need([], -1), false);
+  assert.equal(await need([{ ...open, phase: 99 }]), false);
+  assert.equal(await need([{ ...open, count: 6 }], 101), false);
+  assert.equal(await need([{ ...open, slots: 0, count: 0 }]), false);
+  assert.equal(await need([{ ...open, confirmations: NaN }], 101), false);
+  assert.equal(await need([open], 100, 1939), false);
+});
+
+test("R-94 | a refill skips only the interval and respects the unresolved limit", () => {
+  const pools = [
+    { letter: "M", previous: 3 },
+    { letter: "A", previous: 1 },
+  ];
+  const choose = (count, ready, refill) =>
+    select(pools, ready, count, 600, p, refill);
+  assert.equal(choose(2, () => true, true)?.letter, "A");
+  assert.equal(choose(2, (n) => n === 3, true)?.letter, "M");
+  assert.equal(
+    choose(2, () => true, false),
+    undefined,
+  );
+  assert.equal(
+    choose(2, () => false, true),
+    undefined,
+  );
+  assert.equal(
+    choose(12, () => true, true),
+    undefined,
+  );
+});

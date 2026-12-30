@@ -62,4 +62,4 @@ target/debug/race-feed serve config/feed.mainnet.example.json build/mainnet.sqli
 
 ## 玩家页面的边界
 
-为每张已启用的网络指定可信的接口地址。页面持续标明当前网络，按链和部署隔离账户查询、待确认的 outpoint 和历史记录。切换时取消旧请求并丢弃旧交易草稿。签名前，钱包、快照、存活的 Round 和登记的 SPV 实例都须与所选部署一致。本地回放在 `make setup-js` 后通过 `npm --prefix apps/web run playground` 启动。练习只用模拟资金，不初始化真实数据源。公网只部署生产构建生成的 `apps/web/dist/`。
+为每张已启用的网络指定可信的接口地址。页面持续标明当前网络，按链和部署隔离账户查询、待确认的 outpoint 和历史记录。切换时取消旧请求并丢弃旧交易草稿。签名前，钱包、快照、存活的 Round 和登记的 SPV 实例都须与所选部署一致。本地回放在 `make setup-js` 后通过 `npm --prefix apps/web run playground` 启动。练习只用模拟资金，不初始化真实数据源。默认的 `apps/web/dist/` 使用未配置合约的模板。[Testnet3 v4](testnet3-runbook.zh-CN.md) 使用专用构建 `build/player-testnet3-v4/`。

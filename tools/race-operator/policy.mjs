@@ -98,8 +98,44 @@ export function slotCount(values, due, p) {
   }
   return slots - due;
 }
-export function select(options, ready, count, elapsed, p) {
-  if (count >= p.maxUnresolved || elapsed < p.intervalSeconds) return;
+// Match the player's final-minute guard and entryFits estimate. An
+// unconfirmed opening or an uncertain read must never trigger a refill.
+export async function refillNeeded(rounds, height, now, inspect) {
+  if (!Number.isSafeInteger(height) || height < 0) return false;
+  for (const round of rounds) {
+    const { betDeadline, sealDeadline, lastCommit } = round;
+    if (![betDeadline, sealDeadline, lastCommit].every(Number.isSafeInteger))
+      return false;
+    const state = await inspect(round);
+    if (
+      !state ||
+      !Number.isSafeInteger(state.confirmations) ||
+      state.confirmations < 24
+    )
+      return false;
+    if (state.phase !== 0) {
+      if (![1, 2, 3].includes(state.phase)) return false;
+      continue;
+    }
+    const { count, slots } = state;
+    if (
+      !Number.isSafeInteger(count) ||
+      !Number.isSafeInteger(slots) ||
+      count < 0 ||
+      slots < 1 ||
+      count > slots
+    )
+      return false;
+    if (count === slots || now + 60 >= betDeadline) continue;
+    if (height + Math.ceil((sealDeadline - now) / 600) + 1 <= lastCommit)
+      return false;
+  }
+  return true;
+}
+
+export function select(options, ready, count, elapsed, p, refill = false) {
+  if (count >= p.maxUnresolved || (elapsed < p.intervalSeconds && !refill))
+    return;
   return options
     .slice()
     .sort((a, b) => a.previous - b.previous)

@@ -1,7 +1,20 @@
 import { stillReserved } from "./recovery.mjs";
 import { available } from "./coins.mjs";
-import { config, select, slotCount } from "./policy.mjs";
-import { read, exists, fs, sats, assert, now, bitcoin } from "./core.mjs";
+import { config, refillNeeded, select, slotCount } from "./policy.mjs";
+import {
+  read,
+  exists,
+  fs,
+  sats,
+  assert,
+  now,
+  bitcoin,
+  client,
+  manifest0,
+  r,
+  rt,
+  ccc,
+} from "./core.mjs";
 export const policy = config(read("policy.json"));
 export const start = policy.firstJob;
 export const jobs = () =>
@@ -42,7 +55,39 @@ export async function funding() {
   ).length;
   return { slots, due, coins, free: slots - due };
 }
-export function candidate(n) {
+async function inspectRound(meta) {
+  const opening = get(meta.id, "open");
+  if (
+    opening.status !== "committed" ||
+    !Number.isSafeInteger(opening.blockNumber)
+  )
+    return;
+  const tip = await client.getTipHeader();
+  const confirmations = Number(tip.number) + 1 - opening.blockNumber;
+  if (confirmations < 24) return;
+  const header = await client.getHeaderByNumberNoCache(opening.blockNumber);
+  if (!header || header.hash !== opening.blockHash) return;
+  const d = manifest0.deployment;
+  const current = await rt.locate(d, client, meta.pool);
+  const round = r.readRound(d, current.cell);
+  const config = round.config;
+  if (
+    Number(round.period) !== meta.period ||
+    ccc.hashCkb(r.configCodec.encode(config)) !== meta.termsHash ||
+    Number(config.betDeadline) !== meta.betDeadline ||
+    Number(config.sealDeadline & r.MASK) !== meta.sealDeadline ||
+    config.targetHeight - config.leadBlocks !== meta.lastCommit
+  )
+    return;
+  return {
+    confirmations,
+    phase: round.phase,
+    slots: round.config.maxBets,
+    count: round.bets.length,
+  };
+}
+
+export async function candidate(n, height) {
   const ids = jobs(),
     last = ids.at(-1);
   assert.equal(n, last ? last + 1 : start);
@@ -54,11 +99,26 @@ export function candidate(n) {
         ids.filter((i) => get(i, "open-terms").letter === letter).at(-1) ?? num,
     }))
     .sort((aa, bb) => aa.previous - bb.previous);
-  return select(
-    choices,
-    (s) => exists(prefix(s) + "result.json"),
-    ids.filter((id) => !exists(prefix(id) + "result.json")).length,
-    last ? now() - get(last, "open-terms").created : Infinity,
-    policy,
-  );
+  const active = ids.filter((id) => !exists(prefix(id) + "result.json"));
+  const time = now();
+  const elapsed = last ? time - get(last, "open-terms").created : Infinity;
+  const ready = (s) => exists(prefix(s) + "result.json");
+  const early = elapsed < policy.intervalSeconds;
+  if (early) {
+    if (
+      elapsed < 0 ||
+      active.length >= policy.maxUnresolved ||
+      !choices.some((s) => ready(s.previous))
+    )
+      return;
+    // Inspect the newest opening first. Older closed windows cannot
+    // accept bets, even if their settlement receipts are still pending.
+    const rounds = active
+      .reverse()
+      .map((id) => ({ ...get(id, "open-terms"), id }))
+      .filter((m) => m.id === last || !(time + 60 >= m.betDeadline));
+    if (!(await refillNeeded(rounds, height, time, inspectRound))) return;
+  }
+  const slot = select(choices, ready, active.length, elapsed, policy, early);
+  return slot && { ...slot, refill: early };
 }

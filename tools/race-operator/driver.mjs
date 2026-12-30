@@ -125,10 +125,16 @@ async function maintain(n, height) {
 }
 async function tick() {
   const ids = jobs(),
-    next = (ids.at(-1) ?? start - 1) + 1,
-    slot = candidate(next);
+    next = (ids.at(-1) ?? start - 1) + 1;
   const active = ids.filter((n) => !ready(n, "result"));
   const height = await btc.height().catch(() => null);
+  // A failed eligibility read must not delay collection or settlement.
+  const slot =
+    canOpen() && height !== null
+      ? await candidate(next, height).catch((e) => {
+          log("opening check deferred", next, e.name);
+        })
+      : undefined;
   const state = {
     checked: now(),
     height,
@@ -158,10 +164,12 @@ async function tick() {
       };
     }),
     next,
-    earliest: ids.length
-      ? get(ids.at(-1), "open-terms").created + policy.intervalSeconds
-      : now(),
+    earliest:
+      ids.length && !slot?.refill
+        ? get(ids.at(-1), "open-terms").created + policy.intervalSeconds
+        : now(),
     available: slot?.letter,
+    refill: slot?.refill ?? false,
     stopOpening: !canOpen(),
   };
   if (check) {
@@ -175,6 +183,7 @@ async function tick() {
         free: f.free,
         reserved: f.due,
         earliest: state.earliest,
+        refill: state.refill,
       }),
     );
     return;

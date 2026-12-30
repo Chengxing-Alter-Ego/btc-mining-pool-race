@@ -32,7 +32,7 @@ Open the [16-horse preview](http://127.0.0.1:5186/track.html?size=16&lang=en). S
 
 ## Production build
 
-Run `make check` in `apps/web` for type checks, lint, tests and a production build, or `npm run build` to build directly. Deploy only `dist/`. The production build excludes practice code, replay controls and sample data. A feed outage keeps the player on the chosen network.
+Run `make check` in `apps/web` for type checks, lint, tests and a production build, or `npm run build` to build directly. The default `dist/` observes chains only. For [Testnet3 v4](../../docs/testnet3-runbook.md), run `npm run build:testnet3` and deploy `build/player-testnet3-v4/` from the repository root. The production build excludes practice code, replay controls and sample data. A feed outage keeps the player on the chosen network.
 
 An old `?mode=playground` link now opens the **live** lobby. It retains the language and selected network (Testnet3 if omitted on a practice link), and discards replay, event and account parameters. A saved practice ticket cannot become a live bet.
 

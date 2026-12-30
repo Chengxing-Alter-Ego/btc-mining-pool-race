@@ -39,7 +39,7 @@ async function run() {
   assert.ok(Number.isSafeInteger(index) && index >= start);
   const slot = exists(name + ".json")
     ? read(pre + "open-terms.json")
-    : candidate(index);
+    : await candidate(index, await btc.height());
   if (!slot) {
     console.log("no slot now");
     return;
@@ -123,6 +123,16 @@ async function run() {
       (c) => c.cellOutput.capacity > 1500n * unit,
     );
     assert.ok(fund);
+    if (slot.refill) {
+      // Maintenance and map selection can outlast the entry estimate.
+      // Recheck the tip and selection before preparing a new opening.
+      const height = await btc.height();
+      if (
+        height !== bh ||
+        (await candidate(index, height))?.previous !== slot.previous
+      )
+        return;
+    }
     const ts = now(),
       betDeadline = ts + conf.entrySeconds,
       sealDeadline = betDeadline + conf.reviewSeconds;
@@ -164,6 +174,7 @@ async function run() {
       parent: prev.hash,
       previous: slot.previous,
       openingCarry: String(a.carry),
+      refill: slot.refill,
       btcTip: bh,
       created: ts,
       betDeadline,

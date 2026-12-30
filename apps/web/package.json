@@ -10,6 +10,7 @@
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
     "build": "tsc -b && vite build",
+    "build:testnet3": "tsc -b && vitest run src/data/network.test.ts src/data/feed.test.tsx && vite build --mode testnet3-v4 --outDir ../../build/player-testnet3-v4",
     "preview": "vite preview"
   },
   "dependencies": {
